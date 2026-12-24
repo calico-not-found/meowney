@@ -36,8 +36,11 @@ export function randomPlan({ next, pick }) {
 		kType: pick(['trad', 'roth']),
 		matchRate: pick([0, 50, 100]),
 		matchUpTo: pick([0, 4, 6]),
+		afterTax: next() < 0.3,
+		afterPct: 30 * next(),
 		iraPct: 20 * next(),
-		iraType: pick(['roth', 'trad'])
+		iraBalance: pick([0, 50000]),
+		iraType: pick(['roth', 'trad', 'backdoor'])
 	});
 	return {
 		...E.DEFAULTS,

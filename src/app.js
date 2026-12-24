@@ -51,17 +51,22 @@ $('people').innerHTML = [0, 1]
     <div class="top"><h3>401(k)</h3><select data-p="${i}" data-k="kType" aria-label="401(k) type"><option value="trad">Traditional (pre-tax)</option><option value="roth">Roth (after tax)</option></select></div>
     <label class="check" style="margin:6px 0"><input type="checkbox" data-p="${i}" data-k="plan">I have a 401(k) or 403(b) at work</label>
     <div id="k${i}">${pair(i, 'kPct', '401(k)')}<small id="kInfo${i}"></small>
-    <div class="grid match" style="margin-top:10px"><label>Employer matches, %<input type="number" min="0" max="200" step="5" data-p="${i}" data-k="matchRate"></label><label>…on up to this % of pay<input type="number" min="0" max="100" step="0.5" data-p="${i}" data-k="matchUpTo"></label></div></div>
+    <div class="grid match" style="margin-top:10px"><label>Employer matches, %<input type="number" min="0" max="200" step="5" data-p="${i}" data-k="matchRate"></label><label>…on up to this % of pay<input type="number" min="0" max="100" step="0.5" data-p="${i}" data-k="matchUpTo"></label></div>
+    <small>Your employer's match is in your benefits information. The starting values are only an example.</small>
+    <label class="check" style="margin:12px 0 0"><input type="checkbox" data-p="${i}" data-k="afterTax">My plan allows after-tax contributions with Roth conversion ("mega backdoor Roth")</label>
+    <div id="after${i}">${pair(i, 'afterPct', 'After-tax 401(k)')}<small id="afterInfo${i}"></small></div></div>
   </div>
   <div class="contrib">
-    <div class="top"><h3>IRA</h3><select data-p="${i}" data-k="iraType" aria-label="IRA type"><option value="roth">Roth</option><option value="trad">Traditional</option></select></div>
+    <div class="top"><h3>IRA</h3><select data-p="${i}" data-k="iraType" aria-label="IRA type"><option value="roth">Roth</option><option value="trad">Traditional</option><option value="backdoor">Backdoor Roth</option></select></div>
     ${pair(i, 'iraPct', 'IRA')}<small id="iraInfo${i}"></small>
+    <label id="balance${i}" style="margin-top:10px">Pre-tax money you already have in traditional, SEP or SIMPLE IRAs, $<input type="number" step="1000" data-p="${i}" data-k="iraBalance"></label>
   </div></div>`
 	)
 	.join('');
 
 $('hsaRow').innerHTML = pair(0, 'hsaPct', 'HSA');
 
+const IRA_NAMES = { roth: 'Roth IRA', trad: 'Traditional IRA', backdoor: 'Backdoor Roth IRA' };
 const LOCAL = {
 	MD: 'Every Maryland county charges about 2.25% to 3.3%.',
 	NY: 'New York City residents pay about 3% to 3.9%. Yonkers also has a local tax.',
@@ -133,16 +138,22 @@ function render() {
 	r.people.forEach((p, i) => {
 		$('k' + i).hidden = !p.plan;
 		show(i, 'kPct');
+		show(i, 'afterPct');
 		show(i, 'iraPct');
+		$('after' + i).hidden = !p.afterTax;
+		$('afterInfo' + i).textContent =
+			amountLine(p.after, p.afterLimit) + ' No tax break now, but it grows tax-free once converted to Roth.';
+		$('balance' + i).hidden = p.iraType !== 'backdoor';
 		$('kInfo' + i).textContent =
 			amountLine(p.k, p.kLimit) + (p.match > 0 ? ` Your employer adds ${usd(p.match)} a year.` : '');
 		$('iraInfo' + i).textContent =
 			p.rothLimit <= 0 && p.iraType === 'roth' && r.gross > 0
-				? 'Your income is too high to put money directly into a Roth IRA.'
+				? 'Your income is too high to put money directly into a Roth IRA. Choose Backdoor Roth to see the workaround.'
 				: amountLine(p.ira, p.iraLimit) +
 					(p.iraLimit > 0 && p.iraType === 'roth' && p.rothLimit < Y.ira
 						? ' It is reduced because of your income.'
 						: '') +
+					(p.iraType === 'backdoor' ? ' Goes into a traditional IRA, then gets converted to Roth.' : '') +
 					(joint ? ' The percentage is of household pay.' : '');
 	});
 	show(0, 'hsaPct');
@@ -174,6 +185,7 @@ function render() {
 			'save',
 			[
 				['401(k)', r.k],
+				['After-tax 401(k)', r.after],
 				['IRA', r.ira],
 				['HSA', r.hsa]
 			]
@@ -255,7 +267,8 @@ function render() {
 	r.people.forEach((p, i) => {
 		const who = joint ? (i ? 'Spouse ' : 'Your ') : '';
 		if (p.plan) rows.push([who + '401(k)', p.kLimit, p.k]);
-		rows.push([`${who}${p.iraType === 'roth' ? 'Roth' : 'Traditional'} IRA`, p.iraLimit, p.ira]);
+		if (p.plan && p.afterTax) rows.push([who + 'after-tax 401(k)', p.afterLimit, p.after]);
+		rows.push([who + IRA_NAMES[p.iraType], p.iraLimit, p.ira]);
 	});
 	if (r.hsaLimit) rows.push(['HSA', r.hsaLimit, r.hsa]);
 	$('limits').innerHTML =
@@ -269,13 +282,15 @@ function render() {
 		`Roth IRA: the limit shrinks once income passes ${usd(lo)} and reaches zero at ${usd(hi)}. Your income for this test is ${usd(r.magi)}.`
 	);
 	if (r.people.some((p) => p.iraType === 'roth' && p.rothLimit < Y.ira))
-		notes.push(
-			'Pre-tax 401(k) and HSA money lowers that income, so raising them can reopen Roth IRA room. A "backdoor" Roth is another route worth asking a tax professional about.'
-		);
+		notes.push('Pre-tax 401(k) and HSA money lowers that income, so raising them can reopen Roth IRA room.');
 	r.people.forEach((p) => {
 		if (p.iraType === 'trad' && p.ira > p.iraDeduct + 1)
 			notes.push(
 				`Traditional IRA: only ${usd(p.iraDeduct)} of ${usd(p.ira)} is tax-deductible at your income, because of a retirement plan at work.`
+			);
+		if (p.converted > 1)
+			notes.push(
+				`Backdoor Roth: ${usd(p.converted)} of the ${usd(p.ira)} you convert is taxed, because of the pre-tax money already in your IRAs. Moving that money into a 401(k) first can avoid this.`
 			);
 		if (p.forcedRoth > 0 && p.kType === 'trad')
 			notes.push(
@@ -344,7 +359,10 @@ const STUB_PROBLEMS = {
 $('applyStub').onclick = () => {
 	const stub = cleanStub(
 		Object.fromEntries(
-			['freq', 'gross', 'fed', 'state', 'k', 'hsa', 'pre', 'post'].map((key) => [key, parseNumber($('s-' + key).value)])
+			['freq', 'gross', 'fed', 'state', 'k', 'after', 'hsa', 'pre', 'post'].map((key) => [
+				key,
+				parseNumber($('s-' + key).value)
+			])
 		)
 	);
 	const problem = stubProblem(stub);

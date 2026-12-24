@@ -22,10 +22,26 @@ export const DEFAULTS = {
 			kType: 'trad',
 			matchRate: 50,
 			matchUpTo: 6,
+			afterTax: false,
+			afterPct: 0,
 			iraPct: 5,
-			iraType: 'roth'
+			iraType: 'roth',
+			iraBalance: 0
 		},
-		{ salary: 0, age: 30, plan: false, kPct: 0, kType: 'trad', matchRate: 0, matchUpTo: 0, iraPct: 0, iraType: 'roth' }
+		{
+			salary: 0,
+			age: 30,
+			plan: false,
+			kPct: 0,
+			kType: 'trad',
+			matchRate: 0,
+			matchUpTo: 0,
+			afterTax: false,
+			afterPct: 0,
+			iraPct: 0,
+			iraType: 'roth',
+			iraBalance: 0
+		}
 	]
 };
 
@@ -39,7 +55,7 @@ export const RULES = {
 	state: { choices: Object.keys(STATES) },
 	hsaCover: { choices: ['none', 'self', 'family'] },
 	kType: { choices: ['trad', 'roth'] },
-	iraType: { choices: ['trad', 'roth'] },
+	iraType: { choices: ['trad', 'roth', 'backdoor'] },
 	kids: { min: 0, max: 12, whole: true },
 	age: { min: 16, max: 100, whole: true },
 	localPct: { min: 0, max: 6 },
@@ -49,10 +65,13 @@ export const RULES = {
 	posttaxMo: money,
 	hsaPct: percent,
 	kPct: percent,
+	afterPct: percent,
 	iraPct: percent,
 	matchUpTo: percent,
 	matchRate: { min: 0, max: 200 },
+	iraBalance: money,
 	plan: { flag: true },
+	afterTax: { flag: true },
 	federal: { min: -MAX_MONEY, max: MAX_MONEY },
 	stateAdj: { min: -MAX_MONEY, max: MAX_MONEY }
 };
@@ -97,6 +116,7 @@ export function cleanStub(raw) {
 		fed: amount('fed'),
 		state: amount('state'),
 		k: amount('k'),
+		after: amount('after'),
 		hsa: amount('hsa'),
 		pre: amount('pre'),
 		post: amount('post')
@@ -106,5 +126,6 @@ export function cleanStub(raw) {
 export function stubProblem(stub) {
 	if (!(stub.gross > 0)) return 'no-gross';
 	if (stub.gross * stub.freq > MAX_MONEY) return 'too-large';
-	return stub.fed + stub.state + stub.k + stub.hsa + stub.pre + stub.post > stub.gross + 0.005 ? 'over-gross' : null;
+	const deductions = stub.fed + stub.state + stub.k + stub.after + stub.hsa + stub.pre + stub.post;
+	return deductions > stub.gross + 0.005 ? 'over-gross' : null;
 }

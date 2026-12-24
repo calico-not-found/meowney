@@ -57,8 +57,8 @@
 						<button id="max">Max out everything</button>
 					</div>
 					<small style="margin-top: 8px"
-						>Fills in this order: employer match, HSA, IRA, then the rest of the 401(k). It stops when your take-home
-						reaches the amount you need.</small
+						>Fills in this order: employer match, HSA, IRA, the rest of the 401(k), then after-tax 401(k). It stops when
+						your take-home reaches the amount you need.</small
 					>
 					<div id="fitMsg" role="status"></div>
 				</section>
@@ -105,9 +105,10 @@
 						<label>Federal income tax, $<input type="number" min="0" step="0.01" id="s-fed" /></label>
 						<label>State + local income tax, $<input type="number" min="0" step="0.01" id="s-state" /></label>
 						<label>401(k), $<input type="number" min="0" step="0.01" id="s-k" /></label>
+						<label>After-tax 401(k), $<input type="number" min="0" step="0.01" id="s-after" /></label>
 						<label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa" /></label>
 						<label>Medical, dental, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
-						<label>After-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
+						<label>Other after-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
 					</div>
 					<button class="main" id="applyStub">Use these numbers</button>
 					<div id="stubMsg" role="status"></div>
@@ -128,6 +129,10 @@
 						<li>
 							It assumes wages are your only income and you take the standard deduction. Side income, investments,
 							bonuses, tips, overtime and itemizing are not included.
+						</li>
+						<li>
+							Backdoor Roth amounts assume you convert right away, before the money grows. Report them on IRS Form 8606.
+							Not every 401(k) plan allows after-tax contributions, so check with yours.
 						</li>
 						<li>
 							"Take-home" is after IRA deposits, even though you usually make those yourself from your bank account.

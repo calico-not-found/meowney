@@ -145,7 +145,7 @@ test('changes never alter the previous plan or the defaults', () => {
 
 test('paystub amounts are bounded and the pay schedule must be a real one', () => {
 	const s = E.cleanStub({ freq: 1e9, gross: -5, fed: EVIL, state: NaN, k: Infinity, hsa: 1e300 });
-	assert.deepEqual(s, { freq: 26, gross: 0, fed: 0, state: 0, k: 0, hsa: E.MAX_MONEY, pre: 0, post: 0 });
+	assert.deepEqual(s, { freq: 26, gross: 0, fed: 0, state: 0, k: 0, after: 0, hsa: E.MAX_MONEY, pre: 0, post: 0 });
 	holdsOnlyAllowedValues(E.applyPaystub(plan(), E.cleanStub({ freq: 52, gross: 1e300, fed: 1e300 })).state);
 });
 

@@ -5,13 +5,15 @@ import { RULES, cleanState, cleanValue } from './inputs.js';
 // Limit, current amount and pay base behind each contribution. person is 0 (you) or 1 (spouse).
 export function account(r, person, key) {
 	const p = r.people[person];
-	return key === 'hsaPct'
-		? { limit: r.hsaLimit, amount: r.hsa, base: p.salary }
-		: key === 'kPct'
-			? { limit: p.kLimit, amount: p.k, base: p.salary }
-			: { limit: p.iraLimit, amount: p.ira, base: p.iraBase };
+	return {
+		kPct: { limit: p.kLimit, amount: p.k, base: p.salary },
+		afterPct: { limit: p.afterLimit, amount: p.after, base: p.salary },
+		iraPct: { limit: p.iraLimit, amount: p.ira, base: p.iraBase },
+		hsaPct: { limit: r.hsaLimit, amount: r.hsa, base: p.salary }
+	}[key];
 }
-const accountKeys = (person) => (person ? ['kPct', 'iraPct'] : ['kPct', 'iraPct', 'hsaPct']);
+// The HSA is one household account, funded from the first person's pay.
+const accountKeys = (person) => ['kPct', 'afterPct', 'iraPct', ...(person === 0 ? ['hsaPct'] : [])];
 export const isFull = (r) =>
 	r.people.every((p, i) =>
 		accountKeys(i).every((key) => {
@@ -57,62 +59,40 @@ export function setContribution(s, person, key, kind, value = 0) {
 	);
 }
 
-// Fill accounts in priority order while annual take-home stays at or above the floor.
+// Fill accounts in priority order while annual take-home stays at or above the floor:
+// employer match, HSA, IRA, rest of the 401(k), then after-tax 401(k).
 export function optimize(s, monthlyFloor) {
-	const out = withoutSaving(s),
-		floor = monthlyFloor * 12;
-	if (compute(out).net < floor) return { state: out, reachable: false };
-	const count = s.status === 'mfj' ? 2 : 1;
-	const fill = (get, set, target) => {
-		const from = get(),
-			to = target();
-		if (!(to > from)) return;
-		set(to);
-		if (compute(out).net >= floor) return;
-		let lo = from,
-			hi = to;
-		for (let i = 0; i < 40; i++) {
-			const mid = (lo + hi) / 2;
-			set(mid);
-			compute(out).net >= floor ? (lo = mid) : (hi = mid);
-		}
-		set(lo);
+	const floor = monthlyFloor * 12;
+	const affordable = (plan) => compute(plan).net >= floor;
+	let out = withoutSaving(s);
+	if (!affordable(out)) return { state: out, reachable: false };
+
+	// Raise one account to the limit, or as close as the floor allows.
+	const fill = (person, key, cap = Infinity) => {
+		const { limit, base } = account(compute(out), person, key);
+		const holder = key === 'hsaPct' ? null : person;
+		const from = holder === null ? out[key] : out.persons[person][key];
+		const target = Math.min(cap, base > 0 ? (limit / base) * 100 : 0);
+		if (target <= from) return;
+		const tryPct = (pct) => change(out, holder, key, pct);
+		let low = from,
+			high = target;
+		if (affordable(tryPct(target))) low = target;
+		else
+			for (let i = 0; i < 40; i++) {
+				const middle = (low + high) / 2;
+				affordable(tryPct(middle)) ? (low = middle) : (high = middle);
+			}
+		out = tryPct(low);
 	};
-	const each = (fn) => {
-		for (let i = 0; i < count; i++) fn(out.persons[i], i);
-	};
-	const pct = (amount, base) => (base > 0 ? (amount / base) * 100 : 0);
+	const people = s.status === 'mfj' ? [0, 1] : [0];
 	// Second pass: pre-tax 401(k) money lowers income, which can reopen Roth IRA room.
 	for (let pass = 0; pass < 2; pass++) {
-		each((p, i) =>
-			fill(
-				() => p.kPct,
-				(v) => (p.kPct = v),
-				() => (p.matchRate > 0 ? Math.min(p.matchUpTo, pct(compute(out).people[i].kLimit, p.salary)) : 0)
-			)
-		);
-		fill(
-			() => out.hsaPct,
-			(v) => (out.hsaPct = v),
-			() => pct(compute(out).hsaLimit, out.persons[0].salary)
-		);
-		each((p, i) =>
-			fill(
-				() => p.iraPct,
-				(v) => (p.iraPct = v),
-				() => {
-					const q = compute(out).people[i];
-					return pct(q.iraLimit, q.iraBase);
-				}
-			)
-		);
-		each((p, i) =>
-			fill(
-				() => p.kPct,
-				(v) => (p.kPct = v),
-				() => pct(compute(out).people[i].kLimit, p.salary)
-			)
-		);
+		people.forEach((i) => fill(i, 'kPct', s.persons[i].matchRate > 0 ? s.persons[i].matchUpTo : 0));
+		fill(0, 'hsaPct');
+		people.forEach((i) => fill(i, 'iraPct'));
+		people.forEach((i) => fill(i, 'kPct'));
+		people.forEach((i) => fill(i, 'afterPct'));
 	}
 	return { state: out, reachable: true };
 }
@@ -145,7 +125,17 @@ export function applyPaystub(s, stub) {
 		hsaPct: pct(stub.hsa),
 		hsaCover: stub.hsa > 0 && s.hsaCover === 'none' ? 'self' : s.hsaCover,
 		adj: { federal: 0, state: 0 },
-		persons: [{ ...me, salary, kPct: pct(stub.k), plan: me.plan || stub.k > 0 }, spouse]
+		persons: [
+			{
+				...me,
+				salary,
+				kPct: pct(stub.k),
+				afterPct: pct(stub.after),
+				plan: me.plan || stub.k > 0 || stub.after > 0,
+				afterTax: me.afterTax || stub.after > 0
+			},
+			spouse
+		]
 	};
 	// With two incomes one stub can't be compared to the household's tax.
 	const calibrated = !(s.status === 'mfj' && spouse.salary > 0);

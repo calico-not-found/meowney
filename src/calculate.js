@@ -41,7 +41,7 @@ function stateTax(s, Y, w) {
 		d = base.d || [0, 0],
 		x = base.x || [0, 0, 0],
 		c = base.c || [0, 0, 0];
-	let agi = w.gross;
+	let agi = w.gross + w.converted;
 	if (!NO_401K_DEDUCTION.includes(s.state)) agi -= w.kTrad;
 	if (!NO_HSA_DEDUCTION.includes(s.state)) agi -= w.hsa;
 	if (!NO_PREMIUM_DEDUCTION.includes(s.state)) agi -= w.pretax;
@@ -65,95 +65,121 @@ function stateTax(s, Y, w) {
 	return pos(bracketTax(taxable, brackets) - credit) + (taxable * s.localPct) / 100;
 }
 
-export function compute(s) {
-	const Y = FED[s.year],
-		joint = s.status === 'mfj';
-	const input = joint ? s.persons : s.persons.slice(0, 1);
-	const gross = input.reduce((a, p) => a + p.salary, 0);
-	const pretax = Math.min(s.pretaxMo * 12, input[0].salary);
-	const hsaLimit = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (input[0].age >= 55 ? 1000 : 0);
-	const hsa = Math.min((s.hsaPct / 100) * input[0].salary, hsaLimit, input[0].salary - pretax);
+const sum = (list, pick) => list.reduce((total, item) => total + pick(item), 0);
 
-	const people = input.map((p) => {
-		const { base, catchup } = k401Limits(p.age, Y);
-		const kLimit = p.plan ? Math.min(base + catchup, p.salary) : 0;
-		const k = Math.min((p.kPct / 100) * p.salary, kLimit);
-		// High earners' catch-up dollars must be Roth.
-		const forcedRoth = p.salary > Y.rothCatchupWage ? pos(k - base) : 0;
-		const kTrad = p.kType === 'roth' ? 0 : k - forcedRoth;
-		const matchPay = (Math.min(p.salary, Y.compCap) * p.matchUpTo) / 100;
-		const match = p.plan ? Math.min((Math.min(k, matchPay) * p.matchRate) / 100, pos(Y.kTotal - Math.min(k, base))) : 0;
-		const missedMatch = p.plan ? (pos(Math.min(matchPay, kLimit) - k) * p.matchRate) / 100 : 0;
-		return { ...p, k, kTrad, kRoth: k - kTrad, forcedRoth, kLimit, match, missedMatch };
-	});
+// 401(k) money: what the employee puts in, the employer match, and after-tax money converted to Roth.
+function workplacePlan(p, Y) {
+	const { base, catchup } = k401Limits(p.age, Y);
+	const kLimit = p.plan ? Math.min(base + catchup, p.salary) : 0;
+	const k = Math.min((p.kPct / 100) * p.salary, kLimit);
+	// High earners' catch-up dollars must be Roth.
+	const forcedRoth = p.salary > Y.rothCatchupWage ? pos(k - base) : 0;
+	const kTrad = p.kType === 'roth' ? 0 : k - forcedRoth;
 
-	const kTrad = people.reduce((a, p) => a + p.kTrad, 0);
-	const magi = pos(gross - pretax - hsa - kTrad);
-	let iraRoom = pos(gross - people.reduce((a, p) => a + p.k, 0));
-	people.forEach((p, i) => {
+	// Everything except catch-up shares one cap: the plan total or all of your pay, whichever is less.
+	const room = p.plan ? pos(Math.min(Y.kTotal, p.salary) - Math.min(k, base)) : 0;
+	const matchPay = (Math.min(p.salary, Y.compCap) * p.matchUpTo) / 100;
+	const match = Math.min((Math.min(k, matchPay) * p.matchRate) / 100, room);
+	const missedMatch = p.plan ? (pos(Math.min(matchPay, kLimit) - k) * p.matchRate) / 100 : 0;
+	const afterLimit = p.afterTax ? Math.min(room - match, p.salary - k) : 0;
+	const after = Math.min((p.afterPct / 100) * p.salary, afterLimit);
+	return { ...p, k, kTrad, forcedRoth, kLimit, match, missedMatch, afterLimit, after };
+}
+
+// Adds IRA limits and amounts to each person. magi is household income before any IRA deduction.
+function addIras(people, s, Y, gross, magi) {
+	const joint = s.status === 'mfj';
+	let room = pos(gross - sum(people, (p) => p.k + p.after));
+	return people.map((p, i) => {
 		const full = Y.ira + (p.age >= 50 ? Y.ira50 : 0);
-		p.rothLimit = phaseLimit(full, magi, Y.roth[s.status]);
-		p.iraLimit = Math.min(p.iraType === 'roth' ? p.rothLimit : full, iraRoom);
+		const rothLimit = phaseLimit(full, magi, Y.roth[s.status]);
+		const iraLimit = Math.min(p.iraType === 'roth' ? rothLimit : full, room);
 		// IRA percentages are of household pay when filing jointly, so a non-earning spouse can contribute.
-		p.iraBase = joint ? gross : p.salary;
-		p.ira = Math.min((p.iraPct / 100) * p.iraBase, p.iraLimit);
-		iraRoom -= p.ira;
-		const other = joint ? people[1 - i] : null;
-		p.deductLimit = p.plan
-			? phaseLimit(full, magi, Y.trad[s.status])
-			: other && other.plan
-				? phaseLimit(full, magi, Y.tradSpouse)
-				: full;
-		p.iraDeduct = p.iraType === 'trad' ? Math.min(p.ira, p.deductLimit) : 0;
+		const iraBase = joint ? gross : p.salary;
+		const ira = Math.min((p.iraPct / 100) * iraBase, iraLimit);
+		room -= ira;
+		const spouseHasPlan = joint && people[1 - i].plan;
+		const deductRange = p.plan ? Y.trad[s.status] : spouseHasPlan ? Y.tradSpouse : null;
+		const deductLimit = deductRange ? phaseLimit(full, magi, deductRange) : full;
+		return {
+			...p,
+			rothLimit,
+			iraLimit,
+			iraBase,
+			ira,
+			iraDeduct: p.iraType === 'trad' ? Math.min(ira, deductLimit) : 0,
+			// Backdoor Roth: the IRS treats all your IRAs as one, so old pre-tax money makes part of the conversion taxable.
+			converted: p.iraType === 'backdoor' && ira > 0 ? (ira * p.iraBalance) / (p.iraBalance + ira) : 0
+		};
 	});
-	const iraDeduct = people.reduce((a, p) => a + p.iraDeduct, 0);
-	const agi = pos(magi - iraDeduct);
+}
 
+function federalTax(s, Y, people, agi) {
+	const joint = s.status === 'mfj';
 	const seniors = people.filter((p) => p.age >= 65).length;
 	const seniorBonus = s.status === 'mfs' ? 0 : seniors * pos(6000 - 0.06 * pos(agi - (joint ? 150000 : 75000)));
 	const deduction = Y.std[s.status] + seniors * Y.aged[s.status] + seniorBonus;
-	const beforeCredit = bracketTax(
-		pos(agi - deduction),
-		Y.starts[s.status].map((b, i) => [b, RATES[i]])
-	);
-	const ctc = pos(s.kids * Y.ctc - 50 * Math.ceil(pos(agi - (joint ? 400000 : 200000)) / 1000));
-	const adj = s.adj || { federal: 0, state: 0 };
-	const federal = pos(beforeCredit - ctc);
+	const brackets = Y.starts[s.status].map((start, i) => [start, RATES[i]]);
+	const childCredit = pos(s.kids * Y.ctc - 50 * Math.ceil(pos(agi - (joint ? 400000 : 200000)) / 1000));
+	return pos(bracketTax(pos(agi - deduction), brackets) - childCredit);
+}
 
-	const ficaPay = people.map((p, i) => pos(p.salary - (i ? 0 : pretax + hsa)));
-	const totalFicaPay = ficaPay.reduce((a, b) => a + b, 0);
-	const fica =
-		ficaPay.reduce((a, w) => a + Math.min(w, Y.ssBase) * 0.062 + w * 0.0145, 0) +
-		0.009 * pos(totalFicaPay - (joint ? 250000 : s.status === 'mfs' ? 125000 : 200000));
-	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, federal });
-	const programs = people.reduce(
-		(a, p) =>
-			a +
-			(PROGRAMS[s.year][s.state] || []).reduce(
-				(b, [rate, cap]) => b + (Math.min(p.salary, cap === 'ss' ? Y.ssBase : cap || Infinity) * rate) / 100,
-				0
-			),
-		0
-	);
+// Social Security and Medicare. wages has one entry per person, because the Social Security cap is per person.
+function payrollTax(s, Y, wages) {
+	const extraMedicareStart = { mfj: 250000, mfs: 125000 }[s.status] || 200000;
+	const perPerson = sum(wages, (w) => Math.min(w, Y.ssBase) * 0.062 + w * 0.0145);
+	return perPerson + 0.009 * pos(sum(wages, (w) => w) - extraMedicareStart);
+}
+
+// State disability and paid leave.
+function statePrograms(s, Y, people) {
+	const cost = (salary, [rate, cap = Infinity]) => (Math.min(salary, cap === 'ss' ? Y.ssBase : cap) * rate) / 100;
+	return sum(people, (p) => sum(PROGRAMS[s.year][s.state] || [], (program) => cost(p.salary, program)));
+}
+
+// The whole calculation for one plan. All amounts are per year.
+export function compute(s) {
+	const Y = FED[s.year];
+	const earners = s.status === 'mfj' ? s.persons : s.persons.slice(0, 1);
+	const gross = sum(earners, (p) => p.salary);
+
+	// Premiums and the HSA come out of the first person's pay.
+	const { salary, age } = earners[0];
+	const pretax = Math.min(s.pretaxMo * 12, salary);
+	const hsaLimit = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (age >= 55 ? 1000 : 0);
+	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax);
+
+	const plans = earners.map((p) => workplacePlan(p, Y));
+	const kTrad = sum(plans, (p) => p.kTrad);
+	const magi = pos(gross - pretax - hsa - kTrad);
+	const people = addIras(plans, s, Y, gross, magi);
+	const iraDeduct = sum(people, (p) => p.iraDeduct);
+	const converted = sum(people, (p) => p.converted);
+
+	const federal = federalTax(s, Y, people, pos(magi - iraDeduct + converted));
+	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, converted, federal });
+	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsa : 0)));
 
 	const r = {
 		gross,
 		magi,
+		people,
 		hsa,
 		hsaLimit,
 		pretax,
+		converted,
 		posttax: s.posttaxMo * 12,
-		people,
-		fica,
-		programs,
-		federal: pos(federal + adj.federal),
-		state: pos(state + adj.state),
-		k: people.reduce((a, p) => a + p.k, 0),
-		ira: people.reduce((a, p) => a + p.ira, 0),
-		match: people.reduce((a, p) => a + p.match, 0)
+		fica: payrollTax(s, Y, wages),
+		programs: statePrograms(s, Y, people),
+		federal: pos(federal + s.adj.federal),
+		state: pos(state + s.adj.state),
+		k: sum(people, (p) => p.k),
+		after: sum(people, (p) => p.after),
+		ira: sum(people, (p) => p.ira),
+		match: sum(people, (p) => p.match)
 	};
 	r.taxes = r.federal + r.state + r.fica + r.programs;
-	r.saved = r.k + r.ira + r.hsa;
+	r.saved = r.k + r.after + r.ira + r.hsa;
 	r.other = r.pretax + r.posttax;
 	r.net = r.gross - r.taxes - r.saved - r.other;
 	return r;
@@ -162,5 +188,5 @@ export function compute(s) {
 export const withoutSaving = (s) => ({
 	...s,
 	hsaPct: 0,
-	persons: s.persons.map((p) => ({ ...p, kPct: 0, iraPct: 0 }))
+	persons: s.persons.map((p) => ({ ...p, kPct: 0, afterPct: 0, iraPct: 0 }))
 });

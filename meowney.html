@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-w7HiHQqZd7ZUjCIwfoFwTVDQ0GnVmLlhdAaEZSEq84w='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-6G9RlYgbNp4+0D/3yL7D58ABid1zvDmsii68DrUAPJ0='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -516,8 +516,8 @@ li {
 						<button id="max">Max out everything</button>
 					</div>
 					<small style="margin-top: 8px"
-						>Fills in this order: employer match, HSA, IRA, then the rest of the 401(k). It stops when your take-home
-						reaches the amount you need.</small
+						>Fills in this order: employer match, HSA, IRA, the rest of the 401(k), then after-tax 401(k). It stops when
+						your take-home reaches the amount you need.</small
 					>
 					<div id="fitMsg" role="status"></div>
 				</section>
@@ -564,9 +564,10 @@ li {
 						<label>Federal income tax, $<input type="number" min="0" step="0.01" id="s-fed" /></label>
 						<label>State + local income tax, $<input type="number" min="0" step="0.01" id="s-state" /></label>
 						<label>401(k), $<input type="number" min="0" step="0.01" id="s-k" /></label>
+						<label>After-tax 401(k), $<input type="number" min="0" step="0.01" id="s-after" /></label>
 						<label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa" /></label>
 						<label>Medical, dental, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
-						<label>After-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
+						<label>Other after-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
 					</div>
 					<button class="main" id="applyStub">Use these numbers</button>
 					<div id="stubMsg" role="status"></div>
@@ -587,6 +588,10 @@ li {
 						<li>
 							It assumes wages are your only income and you take the standard deduction. Side income, investments,
 							bonuses, tips, overtime and itemizing are not included.
+						</li>
+						<li>
+							Backdoor Roth amounts assume you convert right away, before the money grows. Report them on IRS Form 8606.
+							Not every 401(k) plan allows after-tax contributions, so check with yours.
 						</li>
 						<li>
 							"Take-home" is after IRA deposits, even though you usually make those yourself from your bank account.
@@ -834,7 +839,7 @@ function stateTax(s, Y, w) {
 		d = base.d || [0, 0],
 		x = base.x || [0, 0, 0],
 		c = base.c || [0, 0, 0];
-	let agi = w.gross;
+	let agi = w.gross + w.converted;
 	if (!NO_401K_DEDUCTION.includes(s.state)) agi -= w.kTrad;
 	if (!NO_HSA_DEDUCTION.includes(s.state)) agi -= w.hsa;
 	if (!NO_PREMIUM_DEDUCTION.includes(s.state)) agi -= w.pretax;
@@ -858,95 +863,121 @@ function stateTax(s, Y, w) {
 	return pos(bracketTax(taxable, brackets) - credit) + (taxable * s.localPct) / 100;
 }
 
-function compute(s) {
-	const Y = FED[s.year],
-		joint = s.status === 'mfj';
-	const input = joint ? s.persons : s.persons.slice(0, 1);
-	const gross = input.reduce((a, p) => a + p.salary, 0);
-	const pretax = Math.min(s.pretaxMo * 12, input[0].salary);
-	const hsaLimit = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (input[0].age >= 55 ? 1000 : 0);
-	const hsa = Math.min((s.hsaPct / 100) * input[0].salary, hsaLimit, input[0].salary - pretax);
+const sum = (list, pick) => list.reduce((total, item) => total + pick(item), 0);
 
-	const people = input.map((p) => {
-		const { base, catchup } = k401Limits(p.age, Y);
-		const kLimit = p.plan ? Math.min(base + catchup, p.salary) : 0;
-		const k = Math.min((p.kPct / 100) * p.salary, kLimit);
-		// High earners' catch-up dollars must be Roth.
-		const forcedRoth = p.salary > Y.rothCatchupWage ? pos(k - base) : 0;
-		const kTrad = p.kType === 'roth' ? 0 : k - forcedRoth;
-		const matchPay = (Math.min(p.salary, Y.compCap) * p.matchUpTo) / 100;
-		const match = p.plan ? Math.min((Math.min(k, matchPay) * p.matchRate) / 100, pos(Y.kTotal - Math.min(k, base))) : 0;
-		const missedMatch = p.plan ? (pos(Math.min(matchPay, kLimit) - k) * p.matchRate) / 100 : 0;
-		return { ...p, k, kTrad, kRoth: k - kTrad, forcedRoth, kLimit, match, missedMatch };
-	});
+// 401(k) money: what the employee puts in, the employer match, and after-tax money converted to Roth.
+function workplacePlan(p, Y) {
+	const { base, catchup } = k401Limits(p.age, Y);
+	const kLimit = p.plan ? Math.min(base + catchup, p.salary) : 0;
+	const k = Math.min((p.kPct / 100) * p.salary, kLimit);
+	// High earners' catch-up dollars must be Roth.
+	const forcedRoth = p.salary > Y.rothCatchupWage ? pos(k - base) : 0;
+	const kTrad = p.kType === 'roth' ? 0 : k - forcedRoth;
 
-	const kTrad = people.reduce((a, p) => a + p.kTrad, 0);
-	const magi = pos(gross - pretax - hsa - kTrad);
-	let iraRoom = pos(gross - people.reduce((a, p) => a + p.k, 0));
-	people.forEach((p, i) => {
+	// Everything except catch-up shares one cap: the plan total or all of your pay, whichever is less.
+	const room = p.plan ? pos(Math.min(Y.kTotal, p.salary) - Math.min(k, base)) : 0;
+	const matchPay = (Math.min(p.salary, Y.compCap) * p.matchUpTo) / 100;
+	const match = Math.min((Math.min(k, matchPay) * p.matchRate) / 100, room);
+	const missedMatch = p.plan ? (pos(Math.min(matchPay, kLimit) - k) * p.matchRate) / 100 : 0;
+	const afterLimit = p.afterTax ? Math.min(room - match, p.salary - k) : 0;
+	const after = Math.min((p.afterPct / 100) * p.salary, afterLimit);
+	return { ...p, k, kTrad, forcedRoth, kLimit, match, missedMatch, afterLimit, after };
+}
+
+// Adds IRA limits and amounts to each person. magi is household income before any IRA deduction.
+function addIras(people, s, Y, gross, magi) {
+	const joint = s.status === 'mfj';
+	let room = pos(gross - sum(people, (p) => p.k + p.after));
+	return people.map((p, i) => {
 		const full = Y.ira + (p.age >= 50 ? Y.ira50 : 0);
-		p.rothLimit = phaseLimit(full, magi, Y.roth[s.status]);
-		p.iraLimit = Math.min(p.iraType === 'roth' ? p.rothLimit : full, iraRoom);
+		const rothLimit = phaseLimit(full, magi, Y.roth[s.status]);
+		const iraLimit = Math.min(p.iraType === 'roth' ? rothLimit : full, room);
 		// IRA percentages are of household pay when filing jointly, so a non-earning spouse can contribute.
-		p.iraBase = joint ? gross : p.salary;
-		p.ira = Math.min((p.iraPct / 100) * p.iraBase, p.iraLimit);
-		iraRoom -= p.ira;
-		const other = joint ? people[1 - i] : null;
-		p.deductLimit = p.plan
-			? phaseLimit(full, magi, Y.trad[s.status])
-			: other && other.plan
-				? phaseLimit(full, magi, Y.tradSpouse)
-				: full;
-		p.iraDeduct = p.iraType === 'trad' ? Math.min(p.ira, p.deductLimit) : 0;
+		const iraBase = joint ? gross : p.salary;
+		const ira = Math.min((p.iraPct / 100) * iraBase, iraLimit);
+		room -= ira;
+		const spouseHasPlan = joint && people[1 - i].plan;
+		const deductRange = p.plan ? Y.trad[s.status] : spouseHasPlan ? Y.tradSpouse : null;
+		const deductLimit = deductRange ? phaseLimit(full, magi, deductRange) : full;
+		return {
+			...p,
+			rothLimit,
+			iraLimit,
+			iraBase,
+			ira,
+			iraDeduct: p.iraType === 'trad' ? Math.min(ira, deductLimit) : 0,
+			// Backdoor Roth: the IRS treats all your IRAs as one, so old pre-tax money makes part of the conversion taxable.
+			converted: p.iraType === 'backdoor' && ira > 0 ? (ira * p.iraBalance) / (p.iraBalance + ira) : 0
+		};
 	});
-	const iraDeduct = people.reduce((a, p) => a + p.iraDeduct, 0);
-	const agi = pos(magi - iraDeduct);
+}
 
+function federalTax(s, Y, people, agi) {
+	const joint = s.status === 'mfj';
 	const seniors = people.filter((p) => p.age >= 65).length;
 	const seniorBonus = s.status === 'mfs' ? 0 : seniors * pos(6000 - 0.06 * pos(agi - (joint ? 150000 : 75000)));
 	const deduction = Y.std[s.status] + seniors * Y.aged[s.status] + seniorBonus;
-	const beforeCredit = bracketTax(
-		pos(agi - deduction),
-		Y.starts[s.status].map((b, i) => [b, RATES[i]])
-	);
-	const ctc = pos(s.kids * Y.ctc - 50 * Math.ceil(pos(agi - (joint ? 400000 : 200000)) / 1000));
-	const adj = s.adj || { federal: 0, state: 0 };
-	const federal = pos(beforeCredit - ctc);
+	const brackets = Y.starts[s.status].map((start, i) => [start, RATES[i]]);
+	const childCredit = pos(s.kids * Y.ctc - 50 * Math.ceil(pos(agi - (joint ? 400000 : 200000)) / 1000));
+	return pos(bracketTax(pos(agi - deduction), brackets) - childCredit);
+}
 
-	const ficaPay = people.map((p, i) => pos(p.salary - (i ? 0 : pretax + hsa)));
-	const totalFicaPay = ficaPay.reduce((a, b) => a + b, 0);
-	const fica =
-		ficaPay.reduce((a, w) => a + Math.min(w, Y.ssBase) * 0.062 + w * 0.0145, 0) +
-		0.009 * pos(totalFicaPay - (joint ? 250000 : s.status === 'mfs' ? 125000 : 200000));
-	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, federal });
-	const programs = people.reduce(
-		(a, p) =>
-			a +
-			(PROGRAMS[s.year][s.state] || []).reduce(
-				(b, [rate, cap]) => b + (Math.min(p.salary, cap === 'ss' ? Y.ssBase : cap || Infinity) * rate) / 100,
-				0
-			),
-		0
-	);
+// Social Security and Medicare. wages has one entry per person, because the Social Security cap is per person.
+function payrollTax(s, Y, wages) {
+	const extraMedicareStart = { mfj: 250000, mfs: 125000 }[s.status] || 200000;
+	const perPerson = sum(wages, (w) => Math.min(w, Y.ssBase) * 0.062 + w * 0.0145);
+	return perPerson + 0.009 * pos(sum(wages, (w) => w) - extraMedicareStart);
+}
+
+// State disability and paid leave.
+function statePrograms(s, Y, people) {
+	const cost = (salary, [rate, cap = Infinity]) => (Math.min(salary, cap === 'ss' ? Y.ssBase : cap) * rate) / 100;
+	return sum(people, (p) => sum(PROGRAMS[s.year][s.state] || [], (program) => cost(p.salary, program)));
+}
+
+// The whole calculation for one plan. All amounts are per year.
+function compute(s) {
+	const Y = FED[s.year];
+	const earners = s.status === 'mfj' ? s.persons : s.persons.slice(0, 1);
+	const gross = sum(earners, (p) => p.salary);
+
+	// Premiums and the HSA come out of the first person's pay.
+	const { salary, age } = earners[0];
+	const pretax = Math.min(s.pretaxMo * 12, salary);
+	const hsaLimit = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (age >= 55 ? 1000 : 0);
+	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax);
+
+	const plans = earners.map((p) => workplacePlan(p, Y));
+	const kTrad = sum(plans, (p) => p.kTrad);
+	const magi = pos(gross - pretax - hsa - kTrad);
+	const people = addIras(plans, s, Y, gross, magi);
+	const iraDeduct = sum(people, (p) => p.iraDeduct);
+	const converted = sum(people, (p) => p.converted);
+
+	const federal = federalTax(s, Y, people, pos(magi - iraDeduct + converted));
+	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, converted, federal });
+	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsa : 0)));
 
 	const r = {
 		gross,
 		magi,
+		people,
 		hsa,
 		hsaLimit,
 		pretax,
+		converted,
 		posttax: s.posttaxMo * 12,
-		people,
-		fica,
-		programs,
-		federal: pos(federal + adj.federal),
-		state: pos(state + adj.state),
-		k: people.reduce((a, p) => a + p.k, 0),
-		ira: people.reduce((a, p) => a + p.ira, 0),
-		match: people.reduce((a, p) => a + p.match, 0)
+		fica: payrollTax(s, Y, wages),
+		programs: statePrograms(s, Y, people),
+		federal: pos(federal + s.adj.federal),
+		state: pos(state + s.adj.state),
+		k: sum(people, (p) => p.k),
+		after: sum(people, (p) => p.after),
+		ira: sum(people, (p) => p.ira),
+		match: sum(people, (p) => p.match)
 	};
 	r.taxes = r.federal + r.state + r.fica + r.programs;
-	r.saved = r.k + r.ira + r.hsa;
+	r.saved = r.k + r.after + r.ira + r.hsa;
 	r.other = r.pretax + r.posttax;
 	r.net = r.gross - r.taxes - r.saved - r.other;
 	return r;
@@ -955,7 +986,7 @@ function compute(s) {
 const withoutSaving = (s) => ({
 	...s,
 	hsaPct: 0,
-	persons: s.persons.map((p) => ({ ...p, kPct: 0, iraPct: 0 }))
+	persons: s.persons.map((p) => ({ ...p, kPct: 0, afterPct: 0, iraPct: 0 }))
 });
 
 // The default plan, and the rules every input must obey.
@@ -981,10 +1012,26 @@ const DEFAULTS = {
 			kType: 'trad',
 			matchRate: 50,
 			matchUpTo: 6,
+			afterTax: false,
+			afterPct: 0,
 			iraPct: 5,
-			iraType: 'roth'
+			iraType: 'roth',
+			iraBalance: 0
 		},
-		{ salary: 0, age: 30, plan: false, kPct: 0, kType: 'trad', matchRate: 0, matchUpTo: 0, iraPct: 0, iraType: 'roth' }
+		{
+			salary: 0,
+			age: 30,
+			plan: false,
+			kPct: 0,
+			kType: 'trad',
+			matchRate: 0,
+			matchUpTo: 0,
+			afterTax: false,
+			afterPct: 0,
+			iraPct: 0,
+			iraType: 'roth',
+			iraBalance: 0
+		}
 	]
 };
 
@@ -998,7 +1045,7 @@ const RULES = {
 	state: { choices: Object.keys(STATES) },
 	hsaCover: { choices: ['none', 'self', 'family'] },
 	kType: { choices: ['trad', 'roth'] },
-	iraType: { choices: ['trad', 'roth'] },
+	iraType: { choices: ['trad', 'roth', 'backdoor'] },
 	kids: { min: 0, max: 12, whole: true },
 	age: { min: 16, max: 100, whole: true },
 	localPct: { min: 0, max: 6 },
@@ -1008,10 +1055,13 @@ const RULES = {
 	posttaxMo: money,
 	hsaPct: percent,
 	kPct: percent,
+	afterPct: percent,
 	iraPct: percent,
 	matchUpTo: percent,
 	matchRate: { min: 0, max: 200 },
+	iraBalance: money,
 	plan: { flag: true },
+	afterTax: { flag: true },
 	federal: { min: -MAX_MONEY, max: MAX_MONEY },
 	stateAdj: { min: -MAX_MONEY, max: MAX_MONEY }
 };
@@ -1056,6 +1106,7 @@ function cleanStub(raw) {
 		fed: amount('fed'),
 		state: amount('state'),
 		k: amount('k'),
+		after: amount('after'),
 		hsa: amount('hsa'),
 		pre: amount('pre'),
 		post: amount('post')
@@ -1065,7 +1116,8 @@ function cleanStub(raw) {
 function stubProblem(stub) {
 	if (!(stub.gross > 0)) return 'no-gross';
 	if (stub.gross * stub.freq > MAX_MONEY) return 'too-large';
-	return stub.fed + stub.state + stub.k + stub.hsa + stub.pre + stub.post > stub.gross + 0.005 ? 'over-gross' : null;
+	const deductions = stub.fed + stub.state + stub.k + stub.after + stub.hsa + stub.pre + stub.post;
+	return deductions > stub.gross + 0.005 ? 'over-gross' : null;
 }
 
 // Changes to a plan: editing a field, filling accounts, applying a paystub. Every function returns a new plan.
@@ -1073,13 +1125,15 @@ function stubProblem(stub) {
 // Limit, current amount and pay base behind each contribution. person is 0 (you) or 1 (spouse).
 function account(r, person, key) {
 	const p = r.people[person];
-	return key === 'hsaPct'
-		? { limit: r.hsaLimit, amount: r.hsa, base: p.salary }
-		: key === 'kPct'
-			? { limit: p.kLimit, amount: p.k, base: p.salary }
-			: { limit: p.iraLimit, amount: p.ira, base: p.iraBase };
+	return {
+		kPct: { limit: p.kLimit, amount: p.k, base: p.salary },
+		afterPct: { limit: p.afterLimit, amount: p.after, base: p.salary },
+		iraPct: { limit: p.iraLimit, amount: p.ira, base: p.iraBase },
+		hsaPct: { limit: r.hsaLimit, amount: r.hsa, base: p.salary }
+	}[key];
 }
-const accountKeys = (person) => (person ? ['kPct', 'iraPct'] : ['kPct', 'iraPct', 'hsaPct']);
+// The HSA is one household account, funded from the first person's pay.
+const accountKeys = (person) => ['kPct', 'afterPct', 'iraPct', ...(person === 0 ? ['hsaPct'] : [])];
 const isFull = (r) =>
 	r.people.every((p, i) =>
 		accountKeys(i).every((key) => {
@@ -1125,62 +1179,40 @@ function setContribution(s, person, key, kind, value = 0) {
 	);
 }
 
-// Fill accounts in priority order while annual take-home stays at or above the floor.
+// Fill accounts in priority order while annual take-home stays at or above the floor:
+// employer match, HSA, IRA, rest of the 401(k), then after-tax 401(k).
 function optimize(s, monthlyFloor) {
-	const out = withoutSaving(s),
-		floor = monthlyFloor * 12;
-	if (compute(out).net < floor) return { state: out, reachable: false };
-	const count = s.status === 'mfj' ? 2 : 1;
-	const fill = (get, set, target) => {
-		const from = get(),
-			to = target();
-		if (!(to > from)) return;
-		set(to);
-		if (compute(out).net >= floor) return;
-		let lo = from,
-			hi = to;
-		for (let i = 0; i < 40; i++) {
-			const mid = (lo + hi) / 2;
-			set(mid);
-			compute(out).net >= floor ? (lo = mid) : (hi = mid);
-		}
-		set(lo);
+	const floor = monthlyFloor * 12;
+	const affordable = (plan) => compute(plan).net >= floor;
+	let out = withoutSaving(s);
+	if (!affordable(out)) return { state: out, reachable: false };
+
+	// Raise one account to the limit, or as close as the floor allows.
+	const fill = (person, key, cap = Infinity) => {
+		const { limit, base } = account(compute(out), person, key);
+		const holder = key === 'hsaPct' ? null : person;
+		const from = holder === null ? out[key] : out.persons[person][key];
+		const target = Math.min(cap, base > 0 ? (limit / base) * 100 : 0);
+		if (target <= from) return;
+		const tryPct = (pct) => change(out, holder, key, pct);
+		let low = from,
+			high = target;
+		if (affordable(tryPct(target))) low = target;
+		else
+			for (let i = 0; i < 40; i++) {
+				const middle = (low + high) / 2;
+				affordable(tryPct(middle)) ? (low = middle) : (high = middle);
+			}
+		out = tryPct(low);
 	};
-	const each = (fn) => {
-		for (let i = 0; i < count; i++) fn(out.persons[i], i);
-	};
-	const pct = (amount, base) => (base > 0 ? (amount / base) * 100 : 0);
+	const people = s.status === 'mfj' ? [0, 1] : [0];
 	// Second pass: pre-tax 401(k) money lowers income, which can reopen Roth IRA room.
 	for (let pass = 0; pass < 2; pass++) {
-		each((p, i) =>
-			fill(
-				() => p.kPct,
-				(v) => (p.kPct = v),
-				() => (p.matchRate > 0 ? Math.min(p.matchUpTo, pct(compute(out).people[i].kLimit, p.salary)) : 0)
-			)
-		);
-		fill(
-			() => out.hsaPct,
-			(v) => (out.hsaPct = v),
-			() => pct(compute(out).hsaLimit, out.persons[0].salary)
-		);
-		each((p, i) =>
-			fill(
-				() => p.iraPct,
-				(v) => (p.iraPct = v),
-				() => {
-					const q = compute(out).people[i];
-					return pct(q.iraLimit, q.iraBase);
-				}
-			)
-		);
-		each((p, i) =>
-			fill(
-				() => p.kPct,
-				(v) => (p.kPct = v),
-				() => pct(compute(out).people[i].kLimit, p.salary)
-			)
-		);
+		people.forEach((i) => fill(i, 'kPct', s.persons[i].matchRate > 0 ? s.persons[i].matchUpTo : 0));
+		fill(0, 'hsaPct');
+		people.forEach((i) => fill(i, 'iraPct'));
+		people.forEach((i) => fill(i, 'kPct'));
+		people.forEach((i) => fill(i, 'afterPct'));
 	}
 	return { state: out, reachable: true };
 }
@@ -1213,7 +1245,17 @@ function applyPaystub(s, stub) {
 		hsaPct: pct(stub.hsa),
 		hsaCover: stub.hsa > 0 && s.hsaCover === 'none' ? 'self' : s.hsaCover,
 		adj: { federal: 0, state: 0 },
-		persons: [{ ...me, salary, kPct: pct(stub.k), plan: me.plan || stub.k > 0 }, spouse]
+		persons: [
+			{
+				...me,
+				salary,
+				kPct: pct(stub.k),
+				afterPct: pct(stub.after),
+				plan: me.plan || stub.k > 0 || stub.after > 0,
+				afterTax: me.afterTax || stub.after > 0
+			},
+			spouse
+		]
 	};
 	// With two incomes one stub can't be compared to the household's tax.
 	const calibrated = !(s.status === 'mfj' && spouse.salary > 0);
@@ -1269,17 +1311,22 @@ $('people').innerHTML = [0, 1]
     <div class="top"><h3>401(k)</h3><select data-p="${i}" data-k="kType" aria-label="401(k) type"><option value="trad">Traditional (pre-tax)</option><option value="roth">Roth (after tax)</option></select></div>
     <label class="check" style="margin:6px 0"><input type="checkbox" data-p="${i}" data-k="plan">I have a 401(k) or 403(b) at work</label>
     <div id="k${i}">${pair(i, 'kPct', '401(k)')}<small id="kInfo${i}"></small>
-    <div class="grid match" style="margin-top:10px"><label>Employer matches, %<input type="number" min="0" max="200" step="5" data-p="${i}" data-k="matchRate"></label><label>…on up to this % of pay<input type="number" min="0" max="100" step="0.5" data-p="${i}" data-k="matchUpTo"></label></div></div>
+    <div class="grid match" style="margin-top:10px"><label>Employer matches, %<input type="number" min="0" max="200" step="5" data-p="${i}" data-k="matchRate"></label><label>…on up to this % of pay<input type="number" min="0" max="100" step="0.5" data-p="${i}" data-k="matchUpTo"></label></div>
+    <small>Your employer's match is in your benefits information. The starting values are only an example.</small>
+    <label class="check" style="margin:12px 0 0"><input type="checkbox" data-p="${i}" data-k="afterTax">My plan allows after-tax contributions with Roth conversion ("mega backdoor Roth")</label>
+    <div id="after${i}">${pair(i, 'afterPct', 'After-tax 401(k)')}<small id="afterInfo${i}"></small></div></div>
   </div>
   <div class="contrib">
-    <div class="top"><h3>IRA</h3><select data-p="${i}" data-k="iraType" aria-label="IRA type"><option value="roth">Roth</option><option value="trad">Traditional</option></select></div>
+    <div class="top"><h3>IRA</h3><select data-p="${i}" data-k="iraType" aria-label="IRA type"><option value="roth">Roth</option><option value="trad">Traditional</option><option value="backdoor">Backdoor Roth</option></select></div>
     ${pair(i, 'iraPct', 'IRA')}<small id="iraInfo${i}"></small>
+    <label id="balance${i}" style="margin-top:10px">Pre-tax money you already have in traditional, SEP or SIMPLE IRAs, $<input type="number" step="1000" data-p="${i}" data-k="iraBalance"></label>
   </div></div>`
 	)
 	.join('');
 
 $('hsaRow').innerHTML = pair(0, 'hsaPct', 'HSA');
 
+const IRA_NAMES = { roth: 'Roth IRA', trad: 'Traditional IRA', backdoor: 'Backdoor Roth IRA' };
 const LOCAL = {
 	MD: 'Every Maryland county charges about 2.25% to 3.3%.',
 	NY: 'New York City residents pay about 3% to 3.9%. Yonkers also has a local tax.',
@@ -1351,16 +1398,22 @@ function render() {
 	r.people.forEach((p, i) => {
 		$('k' + i).hidden = !p.plan;
 		show(i, 'kPct');
+		show(i, 'afterPct');
 		show(i, 'iraPct');
+		$('after' + i).hidden = !p.afterTax;
+		$('afterInfo' + i).textContent =
+			amountLine(p.after, p.afterLimit) + ' No tax break now, but it grows tax-free once converted to Roth.';
+		$('balance' + i).hidden = p.iraType !== 'backdoor';
 		$('kInfo' + i).textContent =
 			amountLine(p.k, p.kLimit) + (p.match > 0 ? ` Your employer adds ${usd(p.match)} a year.` : '');
 		$('iraInfo' + i).textContent =
 			p.rothLimit <= 0 && p.iraType === 'roth' && r.gross > 0
-				? 'Your income is too high to put money directly into a Roth IRA.'
+				? 'Your income is too high to put money directly into a Roth IRA. Choose Backdoor Roth to see the workaround.'
 				: amountLine(p.ira, p.iraLimit) +
 					(p.iraLimit > 0 && p.iraType === 'roth' && p.rothLimit < Y.ira
 						? ' It is reduced because of your income.'
 						: '') +
+					(p.iraType === 'backdoor' ? ' Goes into a traditional IRA, then gets converted to Roth.' : '') +
 					(joint ? ' The percentage is of household pay.' : '');
 	});
 	show(0, 'hsaPct');
@@ -1392,6 +1445,7 @@ function render() {
 			'save',
 			[
 				['401(k)', r.k],
+				['After-tax 401(k)', r.after],
 				['IRA', r.ira],
 				['HSA', r.hsa]
 			]
@@ -1473,7 +1527,8 @@ function render() {
 	r.people.forEach((p, i) => {
 		const who = joint ? (i ? 'Spouse ' : 'Your ') : '';
 		if (p.plan) rows.push([who + '401(k)', p.kLimit, p.k]);
-		rows.push([`${who}${p.iraType === 'roth' ? 'Roth' : 'Traditional'} IRA`, p.iraLimit, p.ira]);
+		if (p.plan && p.afterTax) rows.push([who + 'after-tax 401(k)', p.afterLimit, p.after]);
+		rows.push([who + IRA_NAMES[p.iraType], p.iraLimit, p.ira]);
 	});
 	if (r.hsaLimit) rows.push(['HSA', r.hsaLimit, r.hsa]);
 	$('limits').innerHTML =
@@ -1487,13 +1542,15 @@ function render() {
 		`Roth IRA: the limit shrinks once income passes ${usd(lo)} and reaches zero at ${usd(hi)}. Your income for this test is ${usd(r.magi)}.`
 	);
 	if (r.people.some((p) => p.iraType === 'roth' && p.rothLimit < Y.ira))
-		notes.push(
-			'Pre-tax 401(k) and HSA money lowers that income, so raising them can reopen Roth IRA room. A "backdoor" Roth is another route worth asking a tax professional about.'
-		);
+		notes.push('Pre-tax 401(k) and HSA money lowers that income, so raising them can reopen Roth IRA room.');
 	r.people.forEach((p) => {
 		if (p.iraType === 'trad' && p.ira > p.iraDeduct + 1)
 			notes.push(
 				`Traditional IRA: only ${usd(p.iraDeduct)} of ${usd(p.ira)} is tax-deductible at your income, because of a retirement plan at work.`
+			);
+		if (p.converted > 1)
+			notes.push(
+				`Backdoor Roth: ${usd(p.converted)} of the ${usd(p.ira)} you convert is taxed, because of the pre-tax money already in your IRAs. Moving that money into a 401(k) first can avoid this.`
 			);
 		if (p.forcedRoth > 0 && p.kType === 'trad')
 			notes.push(
@@ -1562,7 +1619,10 @@ const STUB_PROBLEMS = {
 $('applyStub').onclick = () => {
 	const stub = cleanStub(
 		Object.fromEntries(
-			['freq', 'gross', 'fed', 'state', 'k', 'hsa', 'pre', 'post'].map((key) => [key, parseNumber($('s-' + key).value)])
+			['freq', 'gross', 'fed', 'state', 'k', 'after', 'hsa', 'pre', 'post'].map((key) => [
+				key,
+				parseNumber($('s-' + key).value)
+			])
 		)
 	);
 	const problem = stubProblem(stub);

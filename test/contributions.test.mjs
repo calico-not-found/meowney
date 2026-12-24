@@ -49,7 +49,7 @@ test('Roth 401(k) money is taxed now, traditional is not', () => {
 test("high earners' catch-up must be Roth, starting just above the wage threshold", () => {
 	const split = (salary) => {
 		const p = me({}, { salary, age: 55, kPct: 100 });
-		return [p.kTrad, p.kRoth];
+		return [p.kTrad, p.k - p.kTrad];
 	};
 	assert.deepEqual(split(155000), [34000, 0]);
 	assert.deepEqual(split(155001), [25500, 8500]);
