@@ -1,19 +1,51 @@
 # Meowney 招财猫
 
-The lucky cat paycheck calculator: one file that works out monthly take-home pay and 401(k), IRA and HSA contributions.
+The lucky cat paycheck calculator. It shows your monthly take-home pay, how much you can put into a 401(k), IRA and HSA, and what's left for your budget.
 
-**Use it:** open `meowney.html` in a browser. To share it, email that one file. Recipients should download it and open it in a computer's browser, because email previews don't run it.
+## Run it
 
-Entries are never put in the file or sent anywhere. They are saved (unencrypted, in the browser's local storage) only if "Remember my numbers" is ticked.
+Open `meowney.html` in a browser. There's nothing to install, and it works offline.
 
-## Yearly update
+```sh
+open meowney.html    # macOS
+```
 
-1. Add the new year to `FED`, `PROGRAMS` and the year menu in `meowney.html`.
-2. Update `STATES` from the Tax Foundation's table, and check for state laws signed after it was published.
-3. Run the tests.
+**To share it**, email `meowney.html`. People should download it and open it in a computer's browser, because email previews don't run it.
 
-## Checks
+## What it does
 
-`node --test` (no dependencies). The browser tests need Google Chrome, or set `CHROME` to a Chromium path; they are skipped if it's missing.
+- Works out federal, state and payroll taxes for 2026 and 2027
+- Shows contribution limits for your age and income, including backdoor and mega backdoor Roth
+- Fills accounts in a sensible order while keeping the take-home you need
+- Plans a monthly budget with your own categories
+- Projects savings to retirement, and compares Roth with traditional
+- Corrects its estimate from the numbers on a paystub
+- Exports a plan to a file you can import later, or to a spreadsheet
 
-After editing any script in the page, run `node tools/update-csp.mjs`. The security policy only runs scripts whose hashes it lists.
+It gives estimates, not tax advice.
+
+## Your numbers stay with you
+
+The page can't send anything over the network. It saves your numbers in the browser only if you tick "Remember my numbers". Saved numbers and exported files aren't encrypted.
+
+## Change it
+
+Needs Node.js, and Google Chrome for the browser tests.
+
+```sh
+npm install --ignore-scripts
+npm run build        # rebuild meowney.html from src/
+```
+
+Edit the files in `src/`, never `meowney.html` itself. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, the security design and the yearly tax update.
+
+## Checks before a pull request
+
+| Command                | What it checks                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run lint`         | Formatting, and that `meowney.html` matches `src/`                                                |
+| `npm test`             | Everything below                                                                                  |
+| `npm run test:unit`    | Taxes, limits, budget, input rules and security                                                   |
+| `npm run test:browser` | The real page in headless Chrome. Set `CHROME` to use another Chromium; skipped if none is found. |
+
+Tests are in `test/`. Browser tests start with `browser-`.
