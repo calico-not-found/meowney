@@ -14,7 +14,7 @@ open meowney.html    # macOS
 
 ## What it does
 
-- Works out federal, state and payroll taxes for 2026 and 2027
+- Works out federal, state and payroll taxes for each supported year
 - Shows contribution limits for your age and income, including backdoor and mega backdoor Roth
 - Fills accounts in a sensible order while keeping the take-home you need
 - Plans a monthly budget with your own categories

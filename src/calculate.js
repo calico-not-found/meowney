@@ -1,18 +1,8 @@
 // Works out taxes, limits and take-home for a plan. Pure: same plan in, same numbers out.
-import {
-	RATES,
-	FED,
-	STATES,
-	STATE_CHANGES,
-	FEDERAL_STD_STATES,
-	PROGRAMS,
-	NO_401K_DEDUCTION,
-	NO_HSA_DEDUCTION,
-	NO_IRA_DEDUCTION,
-	NO_PREMIUM_DEDUCTION
-} from './tax-data.js';
+import { RATES, FED, FIXED, STATES, PROGRAMS } from './tax-data.js';
 
 export const pos = (x) => Math.max(0, x);
+const sum = (list, pick) => list.reduce((total, item) => total + pick(item), 0);
 export function bracketTax(income, brackets) {
 	let tax = 0;
 	brackets.forEach(([start, rate], i) => {
@@ -31,41 +21,40 @@ function k401Limits(age, Y) {
 	return { base: Y.k, catchup: age >= 60 && age <= 63 ? Y.k60 : age >= 50 ? Y.k50 : 0 };
 }
 
-function stateTax(s, Y, w) {
-	const base = STATES[s.state],
-		joint = s.status === 'mfj' ? 1 : 0;
-	if (!base.s) return 0;
-	const over = STATE_CHANGES[s.year]?.[s.state] || {};
-	const brackets = joint ? over.j || over.s || base.j || base.s : over.s || base.s;
-	const kids = s.kids,
-		d = base.d || [0, 0],
-		x = base.x || [0, 0, 0],
-		c = base.c || [0, 0, 0];
-	let agi = w.gross + w.converted;
-	if (!NO_401K_DEDUCTION.includes(s.state)) agi -= w.kTrad;
-	if (!NO_HSA_DEDUCTION.includes(s.state)) agi -= w.hsa;
-	if (!NO_PREMIUM_DEDUCTION.includes(s.state)) agi -= w.pretax;
-	if (!NO_IRA_DEDUCTION.includes(s.state)) agi -= w.iraDeduct;
-	agi = pos(agi);
-	let std = FEDERAL_STD_STATES.includes(s.state) ? Y.std[joint ? 'mfj' : 'single'] : d[joint];
-	let exempt = x[joint],
-		credit = c[joint] + kids * c[2];
-	if (s.state === 'WI') std = pos(std - (joint ? 0.19778 * pos(agi - 29020) : 0.12 * pos(agi - 20110)));
-	if (s.state === 'SC') std *= 1 - Math.min(1, joint ? pos(agi - 80000) / 110000 : pos(agi - 40000) / 55000);
-	if (s.state === 'CT') exempt = pos(exempt - pos(agi - (joint ? 48000 : 30000)));
-	if (s.state === 'UT')
-		credit += pos(0.06 * Y.std[joint ? 'mfj' : 'single'] - 0.013 * pos(agi - (joint ? 36426 : 18213)));
-	if (s.state === 'AL') exempt += w.federal;
-	if (s.state === 'OR')
-		exempt +=
-			Math.min(w.federal, 8500) * (1 - Math.min(1, pos(agi - (joint ? 250000 : 125000)) / (joint ? 40000 : 20000)));
-	if (s.state === 'MO')
-		exempt += w.federal * (agi <= 25000 ? 0.35 : agi <= 50000 ? 0.25 : agi <= 100000 ? 0.15 : agi <= 125000 ? 0.05 : 0);
-	const taxable = pos(agi - std - exempt - kids * x[2]);
-	return pos(bracketTax(taxable, brackets) - credit) + (taxable * s.localPct) / 100;
+// How much of a state's federal tax deduction someone gets. rule is the state's fedTax entry.
+function federalTaxDeduction({ cap = Infinity, start, over, shares }, federal, agi, joint) {
+	if (shares) return (federal * (shares.find(([upTo]) => agi <= upTo)?.[1] ?? 0)) / 100;
+	const left = start ? 1 - Math.min(1, pos(agi - start[joint]) / over[joint]) : 1;
+	return Math.min(federal, cap) * left;
 }
 
-const sum = (list, pick) => list.reduce((total, item) => total + pick(item), 0);
+// State and local income tax. The rules for each state are described in tax-data.js.
+function stateTax(s, Y, w) {
+	const rules = STATES[s.year][s.state];
+	if (!rules.s) return 0;
+	const joint = s.status === 'mfj' ? 1 : 0;
+	const { d = [0, 0], x = [0, 0, 0], c = [0, 0, 0], taxes = [], dLoss, dFade, xLoss, stdCredit, fedTax } = rules;
+	const federalStd = Y.std[joint ? 'mfj' : 'single'];
+	const deducted = { k: w.kTrad, hsa: w.hsa, premiums: w.pretax, ira: w.iraDeduct };
+	const agi = pos(
+		w.gross + w.converted - sum(Object.keys(deducted), (key) => (taxes.includes(key) ? 0 : deducted[key]))
+	);
+
+	let std = d === 'federal' ? federalStd : d[joint];
+	if (dLoss) std = pos(std - (dLoss.rate[joint] / 100) * pos(agi - dLoss.start[joint]));
+	if (dFade) std *= 1 - Math.min(1, pos(agi - dFade.start[joint]) / dFade.over[joint]);
+
+	let exempt = x[joint];
+	if (xLoss) exempt = pos(exempt - pos(agi - xLoss[joint]));
+	if (fedTax) exempt += federalTaxDeduction(fedTax, w.federal, agi, joint);
+
+	let credit = c[joint] + s.kids * c[2];
+	if (stdCredit) credit += pos(stdCredit.rate * federalStd - stdCredit.loss * pos(agi - stdCredit.start[joint])) / 100;
+
+	const taxable = pos(agi - std - exempt - s.kids * x[2]);
+	const brackets = (joint && rules.j) || rules.s;
+	return pos(bracketTax(taxable, brackets) - credit) + (taxable * s.localPct) / 100;
+}
 
 // 401(k) money: what the employee puts in, the employer match, and after-tax money converted to Roth.
 function workplacePlan(p, Y) {
@@ -114,21 +103,26 @@ function addIras(people, s, Y, gross, magi) {
 	});
 }
 
+// Extra deduction for each person 65 or older. Only some years and filing statuses have one.
+function seniorDeduction(rule, status, seniors, agi) {
+	const start = rule?.start[status];
+	return start === undefined ? 0 : seniors * pos(rule.amount - (rule.rate / 100) * pos(agi - start));
+}
+
 function federalTax(s, Y, people, agi) {
-	const joint = s.status === 'mfj';
 	const seniors = people.filter((p) => p.age >= 65).length;
-	const seniorBonus = s.status === 'mfs' ? 0 : seniors * pos(6000 - 0.06 * pos(agi - (joint ? 150000 : 75000)));
-	const deduction = Y.std[s.status] + seniors * Y.aged[s.status] + seniorBonus;
+	const deduction = Y.std[s.status] + seniors * Y.aged[s.status] + seniorDeduction(Y.senior, s.status, seniors, agi);
 	const brackets = Y.starts[s.status].map((start, i) => [start, RATES[i]]);
-	const childCredit = pos(s.kids * Y.ctc - 50 * Math.ceil(pos(agi - (joint ? 400000 : 200000)) / 1000));
+	const { step, start } = FIXED.childCredit;
+	const childCredit = pos(s.kids * Y.ctc - step * Math.ceil(pos(agi - start[s.status]) / 1000));
 	return pos(bracketTax(pos(agi - deduction), brackets) - childCredit);
 }
 
 // Social Security and Medicare. wages has one entry per person, because the Social Security cap is per person.
 function payrollTax(s, Y, wages) {
-	const extraMedicareStart = { mfj: 250000, mfs: 125000 }[s.status] || 200000;
-	const perPerson = sum(wages, (w) => Math.min(w, Y.ssBase) * 0.062 + w * 0.0145);
-	return perPerson + 0.009 * pos(sum(wages, (w) => w) - extraMedicareStart);
+	const { socialSecurity, medicare, extraMedicare } = FIXED;
+	const extra = extraMedicare.rate * pos(sum(wages, (w) => w) - extraMedicare.start[s.status]);
+	return (sum(wages, (w) => Math.min(w, Y.ssBase) * socialSecurity + w * medicare) + extra) / 100;
 }
 
 // State disability and paid leave.
@@ -146,7 +140,7 @@ export function compute(s) {
 	// Premiums and the HSA come out of the first person's pay.
 	const { salary, age } = earners[0];
 	const pretax = Math.min(s.pretaxMo * 12, salary);
-	const hsaLimit = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (age >= 55 ? 1000 : 0);
+	const hsaLimit = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (age >= 55 ? FIXED.hsa55 : 0);
 	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax);
 
 	const plans = earners.map((p) => workplacePlan(p, Y));

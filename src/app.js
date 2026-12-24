@@ -34,7 +34,7 @@ document.querySelector('[data-k="year"]').innerHTML = [...RULES.year.choices]
 	.reverse()
 	.map((y) => `<option value="${y}">${y}</option>`)
 	.join('');
-$('state').innerHTML = Object.entries(STATES)
+$('state').innerHTML = Object.entries(STATES[S.year])
 	.map(([k, v]) => `<option value="${k}">${v.n}</option>`)
 	.join('');
 const pair = (i, key, name) => {

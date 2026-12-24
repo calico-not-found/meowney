@@ -73,16 +73,19 @@ Add tests for behavior, tax rules, security and edge cases. Skip trivial helpers
 
 ## Known simplifications
 
-- State taxes are close estimates. Most 2027 state brackets weren't published when the data was collected, so 2026 ones are used with known changes.
+- State taxes are close estimates. Most 2027 state brackets weren't published when the data was collected, so 2027 starts from 2026 with known changes.
 - No bonuses, self-employment, investment income or itemized deductions.
 - Conversions are taxed by every state with an income tax, although some states exempt part of them.
 - Growth uses one steady rate, and assumes contributions never change.
 
 ## Yearly update
 
-In `src/tax-data.js`, unless noted:
+Usually in November, once the IRS and Social Security publish the new figures. Only `src/tax-data.js` changes, using 2028 as the example:
 
-1. Add the year to `FED` (IRS retirement, HSA and tax-bracket notices, and the Social Security wage cap) and to `PROGRAMS`.
-2. Update `STATES`, and put changes that start in a later year in `STATE_CHANGES`.
-3. Change the starting year in `DEFAULTS` in `src/inputs.js`. The year menu fills itself from `FED`.
-4. Work out a few new expected values by hand for the tests, then run the checks.
+1. **`FED`:** add a 2028 block with the new federal limits and brackets. Leave out `senior` from 2029, when that deduction ends.
+2. **`STATES`:** add `STATES_2028`, starting with `...STATES_2027`, and list only the states that changed. Earlier changes carry forward, and past years keep their results.
+3. **`PROGRAMS`:** add 2028 state disability and leave rates.
+4. **`FIXED`:** check that nothing in it changed by law.
+5. Add a few 2028 results worked out by hand to `test/taxes.test.mjs`, then run `npm run build` and the checks.
+
+The year menu and the starting year follow `FED` automatically. A test fails if a year is missing any part. Copies already sent to people don't update themselves, so send the new `meowney.html`.

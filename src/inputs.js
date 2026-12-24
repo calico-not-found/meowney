@@ -3,8 +3,10 @@ import { FED, STATES } from './tax-data.js';
 
 const categories = (group, names) => names.map((name) => ({ group, name, amount: 0 }));
 
+const YEARS = Object.keys(FED).map(Number);
+
 export const DEFAULTS = {
-	year: 2027,
+	year: Math.max(...YEARS),
 	status: 'single',
 	state: 'CA',
 	kids: 0,
@@ -60,9 +62,9 @@ export const MAX_MONEY = 1e8;
 const money = { min: 0, max: MAX_MONEY },
 	percent = { min: 0, max: 100 };
 export const RULES = {
-	year: { choices: Object.keys(FED).map(Number) },
+	year: { choices: YEARS },
 	status: { choices: ['single', 'mfj', 'mfs', 'hoh'] },
-	state: { choices: Object.keys(STATES) },
+	state: { choices: Object.keys(STATES[YEARS[0]]) },
 	hsaCover: { choices: ['none', 'self', 'family'] },
 	kType: { choices: ['trad', 'roth'] },
 	iraType: { choices: ['trad', 'roth', 'backdoor'] },

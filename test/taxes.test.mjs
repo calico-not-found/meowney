@@ -109,15 +109,12 @@ test('state disability and leave programs respect their wage caps', () => {
 });
 
 test('tax tables are well formed', () => {
-	const tables = Object.entries(E.STATES).flatMap(([k, s]) => [
-		[k, s.s],
-		[k, s.j]
-	]);
-	for (const [year, states] of Object.entries(E.STATE_CHANGES))
-		for (const [k, s] of Object.entries(states)) {
-			assert.ok(E.FED[year] && E.STATES[k]);
-			tables.push([k, s.s], [k, s.j]);
-		}
+	const tables = Object.entries(E.STATES).flatMap(([year, states]) =>
+		Object.entries(states).flatMap(([k, s]) => [
+			[`${year} ${k}`, s.s],
+			[`${year} ${k}`, s.j]
+		])
+	);
 	for (const Y of Object.values(E.FED))
 		for (const starts of Object.values(Y.starts)) tables.push(['federal', starts.map((b, i) => [b, E.RATES[i]])]);
 	for (const [k, rows] of tables)
@@ -125,13 +122,43 @@ test('tax tables are well formed', () => {
 			assert.ok(rate > 0 && rate < 40, `${k} rate ${rate}`);
 			if (i) assert.ok(start > rows[i - 1][0] && rate > rows[i - 1][1], `${k} row ${i} is out of order`);
 		});
-	assert.equal(Object.keys(E.STATES).length, 51);
-	for (const year of E.RULES.year.choices) assert.ok(E.PROGRAMS[year], `no leave programs for ${year}`);
+});
+
+test('every tax year is complete', () => {
+	const [first] = E.RULES.year.choices;
+	const shape = (Y) =>
+		Object.keys(Y)
+			.filter((key) => key !== 'senior')
+			.sort();
+	for (const year of E.RULES.year.choices) {
+		assert.deepEqual(shape(E.FED[year]), shape(E.FED[first]), `federal ${year}`);
+		assert.equal(Object.keys(E.STATES[year] ?? {}).length, 51, `states ${year}`);
+		assert.deepEqual(Object.keys(E.STATES[year]), E.RULES.state.choices);
+		assert.ok(E.PROGRAMS[year], `leave programs ${year}`);
+	}
+});
+
+test('state changes apply from their year on, without touching the year before', () => {
+	// North Carolina: ($100,000 - $12,750) at 3.99%, then 3.49%. California did not change.
+	near(run({ state: 'NC', year: 2026 }).state, 3481.28);
+	near(run({ state: 'NC', year: 2027 }).state, 3045.03);
+	near(run({ state: 'CA', year: 2026 }).state, run({ state: 'CA', year: 2027 }).state);
+});
+
+test('years without the senior deduction still work', () => {
+	const { senior } = E.FED[2027];
+	const withIt = run({}, { age: 70, salary: 60000 }).federal;
+	delete E.FED[2027].senior;
+	try {
+		near(run({}, { age: 70, salary: 60000 }).federal - withIt, 720); // $6,000 at 12%
+	} finally {
+		E.FED[2027].senior = senior;
+	}
 });
 
 test('earning more never lowers state tax or take-home, in any state', () => {
 	for (const year of E.RULES.year.choices)
-		for (const state of Object.keys(E.STATES))
+		for (const state of E.RULES.state.choices)
 			for (const status of ['single', 'mfj']) {
 				let last = { state: 0, net: 0 };
 				for (let salary = 20000; salary <= 400000; salary += 20000) {

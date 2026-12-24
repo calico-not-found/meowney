@@ -13,6 +13,7 @@ export const E = { ...taxData, ...calculate, ...inputs, ...planning, ...budget, 
 // A plain plan: Texas, 2027, single, $100k, no contributions or deductions.
 export const plan = (top = {}, me = {}, spouse = {}) => ({
 	...E.DEFAULTS,
+	year: 2027, // fixed, so adding a tax year doesn't change expected results
 	state: 'TX',
 	pretaxMo: 0,
 	...top,
