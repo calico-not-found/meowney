@@ -70,14 +70,56 @@ ui('no sideways scrolling from phone to desktop, even with large numbers', async
 
 ui('the cat reacts to the plan', async () => {
 	const mood = () => ev("document.getElementById('cat').dataset.mood");
+	const shown = () =>
+		ev(
+			"[...new Set([...document.querySelectorAll('#cat .mood')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.classList[1]))].join()"
+		);
+	assert.equal(await mood(), 'crying');
+	assert.match(await text('catSay'), /38% of your 401\(k\) and IRA limit/);
+	assert.equal(await shown(), 'crying');
+	await click(at('max', 'kPct'));
 	assert.equal(await mood(), 'calm');
-	await click('#max');
-	assert.equal(await mood(), 'happy');
-	await type(at('amt', 'kPct'), '100');
+	await click(at('max', 'iraPct'));
+	assert.equal(await mood(), 'celebrating');
+	assert.equal(await shown(), 'celebrating');
+	assert.match(await text('catSay'), /Congratulations! You maxed out your 401\(k\) and IRA/);
+	await type(at('k', 'salary'), '26000');
 	assert.equal(await mood(), 'worried');
-	await click(at('k', 'plan'));
-	await type(at('amt', 'iraPct'), '0');
-	assert.equal(await mood(), 'nap');
+});
+
+ui('filling accounts and resetting can be undone, until the next edit', async () => {
+	const before = await text('hero');
+	await click('#max');
+	assert.notEqual(await text('hero'), before);
+	await click('#fitMsg [data-undo]');
+	assert.equal(await text('hero'), before);
+	await type(at('k', 'salary'), '120000');
+	const edited = await text('hero');
+	await click('#remember');
+	await click('#reset');
+	assert.equal(await text('hero'), before);
+	assert.equal(await ev('localStorage.length'), 0);
+	await click('#resetMsg [data-undo]');
+	assert.equal(await text('hero'), edited);
+	assert.equal(await ev("document.getElementById('remember').checked && localStorage.length"), 1);
+	await click('#max');
+	await type(at('k', 'salary'), '90000');
+	assert.equal(await ev("document.querySelectorAll('[data-undo]').length"), 0);
+});
+
+ui('on a phone, the result stays in view while scrolling', async () => {
+	const shown = () => ev("getComputedStyle(document.getElementById('peek')).display !== 'none'");
+	await size(390);
+	await wait(100);
+	assert.equal(await shown(), false);
+	await ev("document.getElementById('budget').scrollIntoView()");
+	await wait(100);
+	assert.equal(await shown(), true);
+	assert.equal(await text('peekPay'), await text('hero'));
+	await click('#peek');
+	await wait(100);
+	assert.equal(await shown(), false);
+	await size(1200);
 });
 
 ui('every state works in both years', async () => {

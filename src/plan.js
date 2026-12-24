@@ -147,7 +147,19 @@ export function applyPaystub(s, stub) {
 	return { state: cleanState(out), calibrated };
 }
 
+// Share of the 401(k) and IRA limits in use, from 0 to 1. Null if there is no limit to fill.
+export function limitsUsed(r) {
+	const total = (pick) => r.people.reduce((sum, p) => sum + pick(p), 0);
+	const limit = total((p) => p.kLimit + p.iraLimit),
+		left = limit - total((p) => p.k + p.ira);
+	return limit < 1 ? null : left < 1 ? 1 : 1 - left / limit;
+}
+
+// What the cat thinks. Spending more than you earn comes first, however much is saved.
 export function mood(r) {
-	if (r.net < 0 || r.people.some((p) => p.missedMatch > 1)) return 'worried';
-	return r.saved < 1 ? 'nap' : isFull(r) ? 'happy' : 'calm';
+	const used = limitsUsed(r);
+	if (r.net < 0) return 'worried';
+	if (used === 1) return 'celebrating';
+	if (used !== null && used < 0.5) return 'crying';
+	return r.people.some((p) => p.missedMatch > 1) ? 'worried' : 'calm';
 }

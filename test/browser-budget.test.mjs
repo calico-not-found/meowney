@@ -55,7 +55,7 @@ ui('export then import restores everything, and can be undone', async () => {
 	assert.equal(await text('hero'), hero);
 	assert.equal(await value(field(2, 'name')), 'Cat food');
 	assert.equal(await value('[data-k="state"]'), 'NY');
-	await click('#undoImport');
+	await click('#transferMsg [data-undo]');
 	assert.equal(await text('hero'), fresh);
 });
 

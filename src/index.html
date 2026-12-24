@@ -25,6 +25,7 @@
 					<label class="check"><input type="checkbox" id="remember" />Remember my numbers on this computer</label>
 					<button class="link" id="reset">Reset to defaults</button>
 				</div>
+				<div id="resetMsg" role="status"></div>
 			</header>
 
 			<div>
@@ -253,21 +254,103 @@
 									<circle cx="104" cy="74" r="4.500" fill="#3b2a22" />
 									<path d="M73 91c3 5 8 4 9-1 1 5 6 6 9 1" />
 								</g>
-								<g class="mood happy">
+								<g class="mood celebrating">
 									<path d="M52 76c3-9 13-9 16 0M96 76c3-9 13-9 16 0" />
 									<path d="M72 91c4 13 16 13 20 0z" fill="#c8322b" />
+								</g>
+								<g class="mood crying">
+									<path d="M53 73c3 6 12 6 15 0M96 73c3 6 12 6 15 0M53 63l13-5M111 63l-13-5" />
+									<path d="M73 99c4-9 14-9 18 0z" fill="#c8322b" />
 								</g>
 								<g class="mood worried">
 									<circle cx="60" cy="76" r="4.500" fill="#3b2a22" />
 									<circle cx="104" cy="76" r="4.500" fill="#3b2a22" />
 									<path d="M51 66l14-5M113 66l-14-5M75 97c4-6 10-6 14 0" />
 								</g>
-								<g class="mood nap"><path d="M52 73c3 6 13 6 16 0M96 73c3 6 13 6 16 0M77 93c3 2 7 2 10 0" /></g>
 							</g>
-							<g class="mood happy" fill="#f0b43c" stroke="#3b2a22" stroke-width="2">
-								<circle cx="14" cy="28" r="8" />
-								<circle cx="160" cy="22" r="8" />
-								<circle cx="10" cy="118" r="7" />
+							<g class="mood celebrating" stroke="#3b2a22" stroke-width="2.500" stroke-linejoin="round">
+								<path d="M64 38L82 4l18 34c-12-6-24-6-36 0z" fill="#12997c" />
+								<path d="M73 21l18 0M68 31l28 0" stroke="#ffd674" />
+								<circle cx="82" cy="6" r="5" fill="#f0b43c" />
+							</g>
+							<g class="mood celebrating money" stroke="#3b2a22" stroke-width="1.500">
+								<g style="animation-delay: 0s">
+									<g transform="translate(16 176) rotate(-14)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 0.5s">
+									<g transform="translate(150 184) rotate(12)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 0.9s">
+									<g transform="translate(8 120) rotate(20)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 0.25s">
+									<g transform="translate(160 140) rotate(-18)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 1.2s">
+									<g transform="translate(14 60) rotate(-24)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 0.7s">
+									<g transform="translate(158 34) rotate(16)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 1.4s">
+									<g transform="translate(132 192) rotate(-6)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 1s">
+									<g transform="translate(38 193) rotate(8)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 0.35s">
+									<circle cx="4" cy="192" r="6" fill="#f0b43c" />
+									<circle cx="4" cy="192" r="3" fill="#ffd674" stroke="none" />
+								</g>
+								<g style="animation-delay: 0.8s">
+									<circle cx="168" cy="170" r="6" fill="#f0b43c" />
+									<circle cx="168" cy="170" r="3" fill="#ffd674" stroke="none" />
+								</g>
+								<g style="animation-delay: 0.15s">
+									<circle cx="24" cy="20" r="6" fill="#f0b43c" />
+									<circle cx="24" cy="20" r="3" fill="#ffd674" stroke="none" />
+								</g>
+								<g style="animation-delay: 1.1s">
+									<circle cx="148" cy="8" r="6" fill="#f0b43c" />
+									<circle cx="148" cy="8" r="3" fill="#ffd674" stroke="none" />
+								</g>
+								<g style="animation-delay: 0.6s">
+									<circle cx="92" cy="195" r="6" fill="#f0b43c" />
+									<circle cx="92" cy="195" r="3" fill="#ffd674" stroke="none" />
+								</g>
+								<g style="animation-delay: 1.3s">
+									<circle cx="6" cy="92" r="6" fill="#f0b43c" />
+									<circle cx="6" cy="92" r="3" fill="#ffd674" stroke="none" />
+								</g>
+							</g>
+							<g class="mood crying" fill="#6db3ea" stroke="#2f6fa8" stroke-width="1.500">
+								<ellipse cx="82" cy="196" rx="62" ry="4" stroke="none" opacity="0.7" />
+								<path class="tear" d="M58 82c-5 8-5 13 0 13s5-5 0-13z" />
+								<path class="tear late" d="M106 82c-5 8-5 13 0 13s5-5 0-13z" />
 							</g>
 						</svg>
 					</div>
@@ -278,11 +361,18 @@
 				</section>
 				<section class="card">
 					<h2 id="limTitle">Your limits</h2>
+					<div id="usedLine">
+						<strong id="usedText"></strong>
+						<div class="meter halfway"><i class="savings" id="usedMeter"></i></div>
+					</div>
 					<div class="scroll"><table id="limits"></table></div>
 					<div id="limNotes"></div>
 				</section>
 			</div>
 		</main>
+		<button id="peek" aria-label="Go to your results">
+			<span>Take-home <strong id="peekPay"></strong> a month</span><span id="peekUsed"></span>
+		</button>
 
 		<!-- script -->
 	</body>

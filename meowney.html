@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-SdxW3keL3CxHaIQKb4JlyFia1ZO9NUGwYLVj3jOFNQI='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-gq4IntpmEOY9MxiwNPMx240Tb95UMbrQeDhq7nn4JzA='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -132,9 +132,9 @@ header :focus-visible {
 	display: none;
 }
 #cat[data-mood='calm'] .calm,
-#cat[data-mood='happy'] .happy,
+#cat[data-mood='celebrating'] .celebrating,
 #cat[data-mood='worried'] .worried,
-#cat[data-mood='nap'] .nap {
+#cat[data-mood='crying'] .crying {
 	display: inline;
 }
 #cat .paw {
@@ -148,9 +148,42 @@ header :focus-visible {
 		transform: rotate(24deg);
 	}
 }
+#cat[data-mood='crying'] .paw {
+	animation: none;
+}
+#cat[data-mood='celebrating'].wave {
+	animation: hop 0.6s ease-in-out 4;
+}
+#cat .money > g {
+	animation: rain 1.5s linear 4 backwards;
+}
+#cat .tear {
+	animation: tear 1.6s ease-in 5;
+}
+#cat .late {
+	animation-delay: 0.8s;
+}
+@keyframes hop {
+	50% {
+		transform: translateY(-8px);
+	}
+}
+@keyframes rain {
+	from {
+		transform: translateY(-210px);
+	}
+}
+@keyframes tear {
+	70%,
+	100% {
+		transform: translateY(26px);
+		opacity: 0;
+	}
+}
 @media (prefers-reduced-motion: reduce) {
-	#cat.wave .paw {
-		animation: none;
+	#cat,
+	#cat * {
+		animation: none !important;
 	}
 }
 #catSay {
@@ -540,6 +573,33 @@ li {
 	line-height: 1;
 	color: var(--mute);
 }
+.meter.halfway {
+	position: relative;
+}
+.meter.halfway::after {
+	content: '';
+	position: absolute;
+	inset: 0 auto 0 50%;
+	width: 2px;
+	background: var(--ink);
+}
+#usedLine {
+	margin-bottom: 12px;
+}
+#limits .meter {
+	height: 5px;
+	margin: 4px 0 2px;
+}
+#resetMsg {
+	flex-basis: 100%;
+	color: var(--ink);
+}
+#resetMsg .link {
+	color: var(--link);
+}
+#peek {
+	display: none;
+}
 @media (max-width: 860px) {
 	main {
 		grid-template-columns: minmax(0, 1fr);
@@ -551,6 +611,23 @@ li {
 	}
 	.hero {
 		font-size: 40px;
+	}
+	#peek.show {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		position: fixed;
+		inset: auto 0 0;
+		border-radius: 0;
+		border: 0;
+		border-top: 3px solid #e0a526;
+		padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+		background: var(--lacquer);
+		color: #fff;
+		font-weight: 500;
+	}
+	body {
+		padding-bottom: 56px;
 	}
 }
 @media print {
@@ -578,6 +655,7 @@ li {
 					<label class="check"><input type="checkbox" id="remember" />Remember my numbers on this computer</label>
 					<button class="link" id="reset">Reset to defaults</button>
 				</div>
+				<div id="resetMsg" role="status"></div>
 			</header>
 
 			<div>
@@ -806,21 +884,103 @@ li {
 									<circle cx="104" cy="74" r="4.500" fill="#3b2a22" />
 									<path d="M73 91c3 5 8 4 9-1 1 5 6 6 9 1" />
 								</g>
-								<g class="mood happy">
+								<g class="mood celebrating">
 									<path d="M52 76c3-9 13-9 16 0M96 76c3-9 13-9 16 0" />
 									<path d="M72 91c4 13 16 13 20 0z" fill="#c8322b" />
+								</g>
+								<g class="mood crying">
+									<path d="M53 73c3 6 12 6 15 0M96 73c3 6 12 6 15 0M53 63l13-5M111 63l-13-5" />
+									<path d="M73 99c4-9 14-9 18 0z" fill="#c8322b" />
 								</g>
 								<g class="mood worried">
 									<circle cx="60" cy="76" r="4.500" fill="#3b2a22" />
 									<circle cx="104" cy="76" r="4.500" fill="#3b2a22" />
 									<path d="M51 66l14-5M113 66l-14-5M75 97c4-6 10-6 14 0" />
 								</g>
-								<g class="mood nap"><path d="M52 73c3 6 13 6 16 0M96 73c3 6 13 6 16 0M77 93c3 2 7 2 10 0" /></g>
 							</g>
-							<g class="mood happy" fill="#f0b43c" stroke="#3b2a22" stroke-width="2">
-								<circle cx="14" cy="28" r="8" />
-								<circle cx="160" cy="22" r="8" />
-								<circle cx="10" cy="118" r="7" />
+							<g class="mood celebrating" stroke="#3b2a22" stroke-width="2.500" stroke-linejoin="round">
+								<path d="M64 38L82 4l18 34c-12-6-24-6-36 0z" fill="#12997c" />
+								<path d="M73 21l18 0M68 31l28 0" stroke="#ffd674" />
+								<circle cx="82" cy="6" r="5" fill="#f0b43c" />
+							</g>
+							<g class="mood celebrating money" stroke="#3b2a22" stroke-width="1.500">
+								<g style="animation-delay: 0s">
+									<g transform="translate(16 176) rotate(-14)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 0.5s">
+									<g transform="translate(150 184) rotate(12)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 0.9s">
+									<g transform="translate(8 120) rotate(20)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 0.25s">
+									<g transform="translate(160 140) rotate(-18)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 1.2s">
+									<g transform="translate(14 60) rotate(-24)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 0.7s">
+									<g transform="translate(158 34) rotate(16)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 1.4s">
+									<g transform="translate(132 192) rotate(-6)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 1s">
+									<g transform="translate(38 193) rotate(8)">
+										<rect x="-12" y="-7" width="24" height="14" rx="1.500" fill="#7cc49a" />
+										<circle r="3.500" fill="#e4f5ea" />
+									</g>
+								</g>
+								<g style="animation-delay: 0.35s">
+									<circle cx="4" cy="192" r="6" fill="#f0b43c" />
+									<circle cx="4" cy="192" r="3" fill="#ffd674" stroke="none" />
+								</g>
+								<g style="animation-delay: 0.8s">
+									<circle cx="168" cy="170" r="6" fill="#f0b43c" />
+									<circle cx="168" cy="170" r="3" fill="#ffd674" stroke="none" />
+								</g>
+								<g style="animation-delay: 0.15s">
+									<circle cx="24" cy="20" r="6" fill="#f0b43c" />
+									<circle cx="24" cy="20" r="3" fill="#ffd674" stroke="none" />
+								</g>
+								<g style="animation-delay: 1.1s">
+									<circle cx="148" cy="8" r="6" fill="#f0b43c" />
+									<circle cx="148" cy="8" r="3" fill="#ffd674" stroke="none" />
+								</g>
+								<g style="animation-delay: 0.6s">
+									<circle cx="92" cy="195" r="6" fill="#f0b43c" />
+									<circle cx="92" cy="195" r="3" fill="#ffd674" stroke="none" />
+								</g>
+								<g style="animation-delay: 1.3s">
+									<circle cx="6" cy="92" r="6" fill="#f0b43c" />
+									<circle cx="6" cy="92" r="3" fill="#ffd674" stroke="none" />
+								</g>
+							</g>
+							<g class="mood crying" fill="#6db3ea" stroke="#2f6fa8" stroke-width="1.500">
+								<ellipse cx="82" cy="196" rx="62" ry="4" stroke="none" opacity="0.7" />
+								<path class="tear" d="M58 82c-5 8-5 13 0 13s5-5 0-13z" />
+								<path class="tear late" d="M106 82c-5 8-5 13 0 13s5-5 0-13z" />
 							</g>
 						</svg>
 					</div>
@@ -831,11 +991,18 @@ li {
 				</section>
 				<section class="card">
 					<h2 id="limTitle">Your limits</h2>
+					<div id="usedLine">
+						<strong id="usedText"></strong>
+						<div class="meter halfway"><i class="savings" id="usedMeter"></i></div>
+					</div>
 					<div class="scroll"><table id="limits"></table></div>
 					<div id="limNotes"></div>
 				</section>
 			</div>
 		</main>
+		<button id="peek" aria-label="Go to your results">
+			<span>Take-home <strong id="peekPay"></strong> a month</span><span id="peekUsed"></span>
+		</button>
 
 		<script>
 (() => {
@@ -1461,9 +1628,21 @@ function applyPaystub(s, stub) {
 	return { state: cleanState(out), calibrated };
 }
 
+// Share of the 401(k) and IRA limits in use, from 0 to 1. Null if there is no limit to fill.
+function limitsUsed(r) {
+	const total = (pick) => r.people.reduce((sum, p) => sum + pick(p), 0);
+	const limit = total((p) => p.kLimit + p.iraLimit),
+		left = limit - total((p) => p.k + p.ira);
+	return limit < 1 ? null : left < 1 ? 1 : 1 - left / limit;
+}
+
+// What the cat thinks. Spending more than you earn comes first, however much is saved.
 function mood(r) {
-	if (r.net < 0 || r.people.some((p) => p.missedMatch > 1)) return 'worried';
-	return r.saved < 1 ? 'nap' : isFull(r) ? 'happy' : 'calm';
+	const used = limitsUsed(r);
+	if (r.net < 0) return 'worried';
+	if (used === 1) return 'celebrating';
+	if (used !== null && used < 0.5) return 'crying';
+	return r.people.some((p) => p.missedMatch > 1) ? 'worried' : 'calm';
 }
 
 // The monthly budget: categories in three groups, compared with the 50/30/20 guideline.
@@ -1864,12 +2043,29 @@ function render() {
 		cat.getBoundingClientRect();
 		cat.classList.add('wave'); // restart the animation
 	}
+	const used = limitsUsed(r),
+		// Rounded down, so 99.6% never reads as finished.
+		percent = Math.floor((used ?? 0) * 100 + 1e-9) + '%',
+		accounts = [
+			['401(k)', 'kLimit'],
+			['IRA', 'iraLimit']
+		]
+			.filter(([, limit]) => r.people.some((p) => p[limit] > 0))
+			.map(([name]) => name)
+			.join(' and ');
 	$('catSay').textContent = {
-		happy: 'Every account is full. Purrfect!',
-		calm: 'Money is coming your way.',
-		nap: 'The cat is napping. Save a little to wake it up.',
+		celebrating: `Congratulations! You maxed out your ${accounts}.`,
+		calm:
+			used === null ? 'Money is coming your way.' : `Over halfway: ${percent} of your ${accounts} limit. Keep going!`,
+		crying: `You're at ${percent} of your ${accounts} limit. Reach 50% to cheer the cat up.`,
 		worried: r.net < 0 ? "Uh oh, that's more than you earn." : "Psst, you're leaving free money on the table."
 	}[feeling];
+	cat.setAttribute('aria-label', `A lucky cat, ${feeling}`);
+	$('usedLine').hidden = used === null;
+	$('usedText').textContent = `${percent} of your ${accounts} limit used`;
+	$('usedMeter').style.width = (used ?? 0) * 100 + '%';
+	$('peekPay').textContent = usd(m(r.net));
+	$('peekUsed').textContent = used === null ? '' : `${percent} of limits`;
 
 	const alerts = [],
 		note = (cls, t) => alerts.push(`<div class="note ${cls}">${t}</div>`);
@@ -1911,7 +2107,10 @@ function render() {
 	$('limits').innerHTML =
 		`<tr><th scope="col">Account</th><th scope="col">Limit</th><th scope="col">You're at</th><th scope="col">Left</th></tr>` +
 		rows
-			.map(([n, l, a]) => `<tr><td>${n}</td><td>${usd(l)}</td><td>${usd(a)}</td><td>${usd(pos(l - a))}</td></tr>`)
+			.map(
+				([n, l, a]) =>
+					`<tr><td>${n}<div class="meter"><i class="savings" style="width:${l > 0 ? Math.min(100, (a / l) * 100) : 0}%"></i></div></td><td>${usd(l)}</td><td>${usd(a)}</td><td>${usd(pos(l - a))}</td></tr>`
+			)
 			.join('');
 	const notes = [],
 		[lo, hi] = Y.roth[S.status];
@@ -1959,11 +2158,25 @@ function renderOutlook(r) {
 }
 
 const clearMsg = (...ids) => ids.forEach((id) => ($(id).textContent = ''));
+// Big changes can be undone until the next edit.
+let undo = null;
+const UNDO = ' <button class="link" data-undo>Undo</button>';
 const update = (next) => {
 	S = next;
-	clearMsg('fitMsg');
+	undo = null;
+	clearMsg('fitMsg', 'transferMsg', 'resetMsg');
 	render();
 };
+function updateWithUndo(next, noteId, html) {
+	const before = { plan: S, remember };
+	update(next);
+	undo = () => {
+		remember = $('remember').checked = before.remember;
+		update(before.plan);
+		showNote(noteId, '', 'Your earlier numbers are back.');
+	};
+	showNote(noteId, 'good', html + UNDO);
+}
 
 document.addEventListener('input', (e) => {
 	const el = e.target,
@@ -2002,22 +2215,17 @@ document.addEventListener('click', (e) => {
 			'good',
 			`"Take-home I need" is now ${usd(S.floor)}. Use "Save as much as I can" to put the rest to work.`
 		);
-	if (e.target.id === 'undoImport' && beforeImport) {
-		update(beforeImport);
-		beforeImport = null;
-		showNote('transferMsg', '', 'Your earlier numbers are back.');
-	}
+	if (e.target.dataset.undo !== undefined) undo?.();
 });
 
 function fit(floor) {
 	const { state, reachable, best } = fillAccounts(S, floor);
 	if (!reachable)
 		return showNote('fitMsg', 'warn', `Even with no savings, take-home is ${usd(best)} a month. Enter a lower amount.`);
-	update(state);
-	const r = compute(S);
-	showNote(
+	const r = compute(state);
+	updateWithUndo(
+		state,
 		'fitMsg',
-		'good',
 		`${isFull(r) ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`
 	);
 }
@@ -2051,7 +2259,6 @@ $('applyStub').onclick = () => {
 	);
 };
 // Save a copy to a file, or load one back.
-let beforeImport = null;
 function download(name, type, text) {
 	const link = document.createElement('a');
 	link.href = URL.createObjectURL(new Blob([text], { type }));
@@ -2081,20 +2288,22 @@ $('importFile').onchange = async (e) => {
 	const result = file.size > MAX_IMPORT_BYTES ? { problem: 'too-large' } : fromFile(await file.text());
 	e.target.value = ''; // so choosing the same file again still counts as a change
 	if (result.problem) return showNote('transferMsg', 'warn', IMPORT_PROBLEMS[result.problem]);
-	beforeImport = S;
-	update(result.plan);
-	showNote('transferMsg', 'good', 'Your plan is loaded. <button class="link" id="undoImport">Undo</button>');
+	updateWithUndo(result.plan, 'transferMsg', 'Your plan is loaded.');
 };
 $('remember').onchange = (e) => {
 	remember = e.target.checked;
 	render();
 };
 $('reset').onclick = () => {
-	remember = $('remember').checked = false;
 	document.querySelectorAll('#stub input').forEach((i) => (i.value = ''));
-	clearMsg('stubMsg', 'budgetMsg', 'transferMsg');
-	update(cleanState(DEFAULTS));
+	clearMsg('stubMsg', 'budgetMsg');
+	updateWithUndo(cleanState(DEFAULTS), 'resetMsg', 'Everything is back to the starting example.');
+	remember = $('remember').checked = false;
+	render();
 };
+// On phones, keep the result in view once the main one scrolls away.
+new IntersectionObserver(([entry]) => $('peek').classList.toggle('show', !entry.isIntersecting)).observe($('hero'));
+$('peek').onclick = () => $('hero').scrollIntoView({ block: 'center' });
 render();
 })();
 </script>

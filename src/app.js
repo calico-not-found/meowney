@@ -8,6 +8,7 @@ import {
 	applyPaystub,
 	fillAccounts,
 	isFull,
+	limitsUsed,
 	mood,
 	setContribution,
 	setField,
@@ -229,12 +230,29 @@ function render() {
 		cat.getBoundingClientRect();
 		cat.classList.add('wave'); // restart the animation
 	}
+	const used = limitsUsed(r),
+		// Rounded down, so 99.6% never reads as finished.
+		percent = Math.floor((used ?? 0) * 100 + 1e-9) + '%',
+		accounts = [
+			['401(k)', 'kLimit'],
+			['IRA', 'iraLimit']
+		]
+			.filter(([, limit]) => r.people.some((p) => p[limit] > 0))
+			.map(([name]) => name)
+			.join(' and ');
 	$('catSay').textContent = {
-		happy: 'Every account is full. Purrfect!',
-		calm: 'Money is coming your way.',
-		nap: 'The cat is napping. Save a little to wake it up.',
+		celebrating: `Congratulations! You maxed out your ${accounts}.`,
+		calm:
+			used === null ? 'Money is coming your way.' : `Over halfway: ${percent} of your ${accounts} limit. Keep going!`,
+		crying: `You're at ${percent} of your ${accounts} limit. Reach 50% to cheer the cat up.`,
 		worried: r.net < 0 ? "Uh oh, that's more than you earn." : "Psst, you're leaving free money on the table."
 	}[feeling];
+	cat.setAttribute('aria-label', `A lucky cat, ${feeling}`);
+	$('usedLine').hidden = used === null;
+	$('usedText').textContent = `${percent} of your ${accounts} limit used`;
+	$('usedMeter').style.width = (used ?? 0) * 100 + '%';
+	$('peekPay').textContent = usd(m(r.net));
+	$('peekUsed').textContent = used === null ? '' : `${percent} of limits`;
 
 	const alerts = [],
 		note = (cls, t) => alerts.push(`<div class="note ${cls}">${t}</div>`);
@@ -276,7 +294,10 @@ function render() {
 	$('limits').innerHTML =
 		`<tr><th scope="col">Account</th><th scope="col">Limit</th><th scope="col">You're at</th><th scope="col">Left</th></tr>` +
 		rows
-			.map(([n, l, a]) => `<tr><td>${n}</td><td>${usd(l)}</td><td>${usd(a)}</td><td>${usd(pos(l - a))}</td></tr>`)
+			.map(
+				([n, l, a]) =>
+					`<tr><td>${n}<div class="meter"><i class="savings" style="width:${l > 0 ? Math.min(100, (a / l) * 100) : 0}%"></i></div></td><td>${usd(l)}</td><td>${usd(a)}</td><td>${usd(pos(l - a))}</td></tr>`
+			)
 			.join('');
 	const notes = [],
 		[lo, hi] = Y.roth[S.status];
@@ -324,11 +345,25 @@ function renderOutlook(r) {
 }
 
 const clearMsg = (...ids) => ids.forEach((id) => ($(id).textContent = ''));
+// Big changes can be undone until the next edit.
+let undo = null;
+const UNDO = ' <button class="link" data-undo>Undo</button>';
 const update = (next) => {
 	S = next;
-	clearMsg('fitMsg');
+	undo = null;
+	clearMsg('fitMsg', 'transferMsg', 'resetMsg');
 	render();
 };
+function updateWithUndo(next, noteId, html) {
+	const before = { plan: S, remember };
+	update(next);
+	undo = () => {
+		remember = $('remember').checked = before.remember;
+		update(before.plan);
+		showNote(noteId, '', 'Your earlier numbers are back.');
+	};
+	showNote(noteId, 'good', html + UNDO);
+}
 
 document.addEventListener('input', (e) => {
 	const el = e.target,
@@ -367,22 +402,17 @@ document.addEventListener('click', (e) => {
 			'good',
 			`"Take-home I need" is now ${usd(S.floor)}. Use "Save as much as I can" to put the rest to work.`
 		);
-	if (e.target.id === 'undoImport' && beforeImport) {
-		update(beforeImport);
-		beforeImport = null;
-		showNote('transferMsg', '', 'Your earlier numbers are back.');
-	}
+	if (e.target.dataset.undo !== undefined) undo?.();
 });
 
 function fit(floor) {
 	const { state, reachable, best } = fillAccounts(S, floor);
 	if (!reachable)
 		return showNote('fitMsg', 'warn', `Even with no savings, take-home is ${usd(best)} a month. Enter a lower amount.`);
-	update(state);
-	const r = compute(S);
-	showNote(
+	const r = compute(state);
+	updateWithUndo(
+		state,
 		'fitMsg',
-		'good',
 		`${isFull(r) ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`
 	);
 }
@@ -416,7 +446,6 @@ $('applyStub').onclick = () => {
 	);
 };
 // Save a copy to a file, or load one back.
-let beforeImport = null;
 function download(name, type, text) {
 	const link = document.createElement('a');
 	link.href = URL.createObjectURL(new Blob([text], { type }));
@@ -446,18 +475,20 @@ $('importFile').onchange = async (e) => {
 	const result = file.size > MAX_IMPORT_BYTES ? { problem: 'too-large' } : fromFile(await file.text());
 	e.target.value = ''; // so choosing the same file again still counts as a change
 	if (result.problem) return showNote('transferMsg', 'warn', IMPORT_PROBLEMS[result.problem]);
-	beforeImport = S;
-	update(result.plan);
-	showNote('transferMsg', 'good', 'Your plan is loaded. <button class="link" id="undoImport">Undo</button>');
+	updateWithUndo(result.plan, 'transferMsg', 'Your plan is loaded.');
 };
 $('remember').onchange = (e) => {
 	remember = e.target.checked;
 	render();
 };
 $('reset').onclick = () => {
-	remember = $('remember').checked = false;
 	document.querySelectorAll('#stub input').forEach((i) => (i.value = ''));
-	clearMsg('stubMsg', 'budgetMsg', 'transferMsg');
-	update(cleanState(DEFAULTS));
+	clearMsg('stubMsg', 'budgetMsg');
+	updateWithUndo(cleanState(DEFAULTS), 'resetMsg', 'Everything is back to the starting example.');
+	remember = $('remember').checked = false;
+	render();
 };
+// On phones, keep the result in view once the main one scrolls away.
+new IntersectionObserver(([entry]) => $('peek').classList.toggle('show', !entry.isIntersecting)).observe($('hero'));
+$('peek').onclick = () => $('hero').scrollIntoView({ block: 'center' });
 render();

@@ -96,10 +96,30 @@ test('unusable paystubs are explained', () => {
 
 test("the cat's mood follows the plan", () => {
 	const mood = (...args) => E.mood(run(...args));
-	assert.equal(mood({}, { kPct: 3 }), 'worried');
-	assert.equal(mood({}, { salary: 20000, kPct: 100 }), 'worried');
-	assert.equal(mood({}, { matchRate: 0 }), 'nap');
-	assert.equal(mood({}, { kPct: 10 }), 'calm');
-	assert.equal(mood({}, { kPct: 100, iraPct: 100 }), 'happy');
-	assert.equal(mood({ hsaCover: 'self' }, { kPct: 100, iraPct: 100 }), 'calm');
+	const full = { kPct: 100, iraPct: 100 };
+	assert.equal(mood({}, full), 'celebrating');
+	assert.equal(mood({ hsaCover: 'self' }, full), 'celebrating', 'only the 401(k) and IRA count');
+	assert.equal(mood({}, { ...full, plan: false }), 'celebrating', 'no 401(k) at work');
+	assert.equal(mood({}, { ...full, iraPct: 7.4 }), 'calm', '$100 short');
+	assert.equal(
+		mood({ status: 'mfj' }, full, { salary: 50000, plan: true }),
+		'calm',
+		'both spouses count, so this is exactly half'
+	);
+	assert.equal(mood({}, {}), 'crying');
+	assert.equal(
+		mood({}, { iraPct: 100, plan: true, matchRate: 100, matchUpTo: 25, kPct: 20 }),
+		'worried',
+		'missed match'
+	);
+	assert.equal(mood({}, { salary: 20000, kPct: 100 }), 'worried', 'overspending beats a full account');
+	assert.equal(mood({}, { salary: 0 }), 'calm', 'nothing to fill');
+});
+
+test('the cat stops crying at exactly half of the 401(k) and IRA limits', () => {
+	// Limits are $25,500 + $7,500 = $33,000, so half is $16,500.
+	const at = (dollars) => run({}, { matchRate: 0, kPct: dollars / 1000 });
+	assert.equal(E.mood(at(16499)), 'crying');
+	assert.equal(E.mood(at(16500)), 'calm');
+	near(E.limitsUsed(at(8250)), 0.25);
 });
