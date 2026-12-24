@@ -1,207 +1,701 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-myNaCUd9DjCoo9D0AiCpxl7rImcAe9BTnUagLnpKdg4=' 'sha256-2KmC9lHo/wSj60IXo/hvbHv+TZD9vSuQLcQXd5MeNY0='; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Meowney: lucky cat paycheck calculator</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M5%204l6%205h10l6-5v14a11%2010%200%200%201-22%200z%22%20fill%3D%22%23fffaf0%22%20stroke%3D%22%233b2a22%22%20stroke-width%3D%221.5%22/%3E%3Cpath%20d%3D%22M5%204l6%205-5%205z%22%20fill%3D%22%23e08a2e%22/%3E%3Cpath%20d%3D%22M27%204l-6%205%205%205z%22%20fill%3D%22%233b2a22%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2217%22%20r%3D%221.6%22%20fill%3D%22%233b2a22%22/%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2217%22%20r%3D%221.6%22%20fill%3D%22%233b2a22%22/%3E%3Cpath%20d%3D%22M14.5%2020.500l1.500%201.500%201.500-1.500z%22%20fill%3D%22%23c8322b%22/%3E%3C/svg%3E">
-<style>
-:root{color-scheme:light;--bg:#f3eeea;--card:#fff;--ink:#241a16;--mute:#6b5d56;--line:#e2d9d3;--field:#faf7f5;--accent:#b3261e;--on:#fff;--lacquer:#a81f1a;
---c-take:#d99a00;--c-tax:#c8322b;--c-save:#00a07f;--c-other:#6a4ce2;--warn-bg:#fff1d6;--good-bg:#e3f5ec}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#120f0e;--card:#1c1917;--ink:#f3ece7;--mute:#b0a49d;--line:#3a332f;--field:#272220;--accent:#f0b43c;--on:#241a16;--lacquer:#7d1713;
---c-take:#d28e05;--c-tax:#e5534b;--c-save:#00a888;--c-other:#9887ef;--warn-bg:#3a2d14;--good-bg:#15302a}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:1140px;margin:0 auto;padding:28px 20px 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:20px;align-items:start}
-header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:end;justify-content:space-between}
-header{background:var(--lacquer);color:#fff;border-radius:10px;padding:18px 22px;border-bottom:4px solid #e0a526}
-header h1 span{color:#ffd674;font-weight:600;margin-left:4px;white-space:nowrap}
-header label.check,header button.link{color:#fff}header button.link{text-decoration:underline;text-underline-offset:3px}
-header :focus-visible{outline-color:#ffd674}
-.top-result{display:flex;gap:12px;align-items:center;justify-content:space-between}.top-result>div{min-width:0}
-#cat{flex:0 0 132px;width:132px;height:150px}
-#cat .mood{display:none}#cat[data-mood=calm] .calm,#cat[data-mood=happy] .happy,#cat[data-mood=worried] .worried,#cat[data-mood=nap] .nap{display:inline}
-#cat .paw{transform-origin:128px 104px}
-#cat.wave .paw{animation:beckon .7s ease-in-out 4}
-@keyframes beckon{50%{transform:rotate(24deg)}}
-@media(prefers-reduced-motion:reduce){#cat.wave .paw{animation:none}}
-#catSay{font-size:14px;margin-top:10px;font-weight:500}
-h1{font-size:26px;line-height:1.2;margin:0;letter-spacing:-.02em}
-h2{font-size:17px;margin:0 0 14px}
-h3{font-size:15px;margin:0}
-p{margin:0}
-.mute,small{color:var(--mute)}small{font-size:13px;display:block}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:16px}
-.side{position:sticky;top:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;align-items:start}
-label,.lab{display:block;font-size:13px;color:var(--mute)}
-input,select{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-height:38px;margin-top:3px}
-input[type=checkbox]{width:auto;min-height:0;margin:0 7px 0 0}
-input[type=range]{padding:0;border:0;background:none;accent-color:var(--accent);margin:0;min-height:28px}
-label.check{display:flex;align-items:center;color:var(--ink);font-size:14px}
-button{font:inherit;font-weight:600;border-radius:6px;padding:8px 14px;min-height:38px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button:disabled{opacity:.45;cursor:default}
-button.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
-button.link{border:0;background:none;padding:0;min-height:0;color:var(--accent);font-weight:500;font-size:13px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.num,td:not(:first-child),th:not(:first-child){font-variant-numeric:tabular-nums}
-.contrib{padding:14px 0;border-top:1px solid var(--line)}
-.contrib .top{display:flex;gap:10px;align-items:center;justify-content:space-between}
-.contrib .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px}
-.contrib .row input[type=range]{flex:1 1 170px;width:auto}
-.contrib .row label{display:flex;align-items:center;gap:5px;color:var(--ink);font-size:14px;white-space:nowrap}
-.contrib .row label input{width:74px}.contrib .row label input[data-amt]{width:92px}
-.contrib .row input[type=number]{margin:0;text-align:right}
-.contrib select{width:auto;min-height:32px;padding:3px 8px;margin:0}
-.person{margin-bottom:6px}
-.match{margin:4px 0 14px}
-.hero{font-size:46px;font-weight:650;letter-spacing:-.03em;line-height:1.1}
-.bar{display:flex;gap:2px;height:26px;margin:18px 0 12px}
-.bar i{display:block;min-width:3px;border-radius:2px;position:relative}
-.bar i:first-child{border-radius:4px 2px 2px 4px}.bar i:last-child{border-radius:2px 4px 4px 2px}
-.bar i:hover::after,.bar i:focus::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:0;white-space:nowrap;background:var(--ink);color:var(--card);font:500 13px/1.3 system-ui,sans-serif;padding:5px 9px;border-radius:5px;z-index:2}
-.bar i:last-child::after,.bar i:nth-last-child(2)::after{left:auto!important;right:0}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{font-weight:500;color:var(--mute);font-size:13px;text-align:left}
-td,th{padding:5px 0}td:not(:first-child),th:not(:first-child){text-align:right;padding-left:10px}
-tr.group td{border-top:1px solid var(--line);font-weight:600;padding-top:8px}
-tr.sub td:first-child{padding-left:20px;color:var(--mute)}
-tr.total td{border-top:2px solid var(--ink);font-weight:700}
-.key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
-.scroll{overflow-x:auto}
-.note{border-radius:7px;padding:10px 12px;font-size:14px;margin-top:10px;background:var(--field)}
-.note.warn{background:var(--warn-bg)}.note.good{background:var(--good-bg)}
-.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-.actions>div{flex:1 1 170px}
-summary{cursor:pointer;font-weight:600;font-size:17px}
-details>*:not(summary){margin-top:12px}
-ul{padding-left:20px;margin:0}li{margin:5px 0}
-[hidden]{display:none!important}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:18px 12px}.side{position:static;grid-row:2}.hero{font-size:40px}}
-@media print{.side{position:static}button{display:none}.bar i{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-w7HiHQqZd7ZUjCIwfoFwTVDQ0GnVmLlhdAaEZSEq84w='; img-src data:; base-uri 'none'; form-action 'none'"
+		/>
+		<title>Meowney: lucky cat paycheck calculator</title>
+		<link
+			rel="icon"
+			href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M5%204l6%205h10l6-5v14a11%2010%200%200%201-22%200z%22%20fill%3D%22%23fffaf0%22%20stroke%3D%22%233b2a22%22%20stroke-width%3D%221.5%22/%3E%3Cpath%20d%3D%22M5%204l6%205-5%205z%22%20fill%3D%22%23e08a2e%22/%3E%3Cpath%20d%3D%22M27%204l-6%205%205%205z%22%20fill%3D%22%233b2a22%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2217%22%20r%3D%221.6%22%20fill%3D%22%233b2a22%22/%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2217%22%20r%3D%221.6%22%20fill%3D%22%233b2a22%22/%3E%3Cpath%20d%3D%22M14.5%2020.500l1.500%201.500%201.500-1.500z%22%20fill%3D%22%23c8322b%22/%3E%3C/svg%3E"
+		/>
+		<style>
+:root {
+	color-scheme: light;
+	--bg: #f3eeea;
+	--card: #fff;
+	--ink: #241a16;
+	--mute: #6b5d56;
+	--line: #e2d9d3;
+	--field: #faf7f5;
+	--accent: #b3261e;
+	--on: #fff;
+	--lacquer: #a81f1a;
+	--c-take: #d99a00;
+	--c-tax: #c8322b;
+	--c-save: #00a07f;
+	--c-other: #6a4ce2;
+	--warn-bg: #fff1d6;
+	--good-bg: #e3f5ec;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		color-scheme: dark;
+		--bg: #120f0e;
+		--card: #1c1917;
+		--ink: #f3ece7;
+		--mute: #b0a49d;
+		--line: #3a332f;
+		--field: #272220;
+		--accent: #f0b43c;
+		--on: #241a16;
+		--lacquer: #7d1713;
+		--c-take: #d28e05;
+		--c-tax: #e5534b;
+		--c-save: #00a888;
+		--c-other: #9887ef;
+		--warn-bg: #3a2d14;
+		--good-bg: #15302a;
+	}
+}
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--ink);
+	font:
+		15px/1.5 system-ui,
+		-apple-system,
+		'Segoe UI',
+		Roboto,
+		sans-serif;
+}
+main {
+	max-width: 1140px;
+	margin: 0 auto;
+	padding: 28px 20px 48px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+	gap: 20px;
+	align-items: start;
+}
+header {
+	grid-column: 1/-1;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 24px;
+	align-items: end;
+	justify-content: space-between;
+}
+header {
+	background: var(--lacquer);
+	color: #fff;
+	border-radius: 10px;
+	padding: 18px 22px;
+	border-bottom: 4px solid #e0a526;
+}
+header h1 span {
+	color: #ffd674;
+	font-weight: 600;
+	margin-left: 4px;
+	white-space: nowrap;
+}
+header label.check,
+header button.link {
+	color: #fff;
+}
+header button.link {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+header :focus-visible {
+	outline-color: #ffd674;
+}
+.top-result {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	justify-content: space-between;
+}
+.top-result > div {
+	min-width: 0;
+}
+#cat {
+	flex: 0 0 132px;
+	width: 132px;
+	height: 150px;
+}
+#cat .mood {
+	display: none;
+}
+#cat[data-mood='calm'] .calm,
+#cat[data-mood='happy'] .happy,
+#cat[data-mood='worried'] .worried,
+#cat[data-mood='nap'] .nap {
+	display: inline;
+}
+#cat .paw {
+	transform-origin: 128px 104px;
+}
+#cat.wave .paw {
+	animation: beckon 0.7s ease-in-out 4;
+}
+@keyframes beckon {
+	50% {
+		transform: rotate(24deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#cat.wave .paw {
+		animation: none;
+	}
+}
+#catSay {
+	font-size: 14px;
+	margin-top: 10px;
+	font-weight: 500;
+}
+h1 {
+	font-size: 26px;
+	line-height: 1.2;
+	margin: 0;
+	letter-spacing: -0.02em;
+}
+h2 {
+	font-size: 17px;
+	margin: 0 0 14px;
+}
+h3 {
+	font-size: 15px;
+	margin: 0;
+}
+p {
+	margin: 0;
+}
+.mute,
+small {
+	color: var(--mute);
+}
+small {
+	font-size: 13px;
+	display: block;
+}
+.card {
+	background: var(--card);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 20px;
+	margin-bottom: 16px;
+}
+.side {
+	position: sticky;
+	top: 16px;
+}
+.grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 14px;
+	align-items: start;
+}
+label,
+.lab {
+	display: block;
+	font-size: 13px;
+	color: var(--mute);
+}
+input,
+select {
+	font: inherit;
+	color: var(--ink);
+	background: var(--field);
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	padding: 7px 9px;
+	width: 100%;
+	min-height: 38px;
+	margin-top: 3px;
+}
+input[type='checkbox'] {
+	width: auto;
+	min-height: 0;
+	margin: 0 7px 0 0;
+}
+input[type='range'] {
+	padding: 0;
+	border: 0;
+	background: none;
+	accent-color: var(--accent);
+	margin: 0;
+	min-height: 28px;
+}
+label.check {
+	display: flex;
+	align-items: center;
+	color: var(--ink);
+	font-size: 14px;
+}
+button {
+	font: inherit;
+	font-weight: 600;
+	border-radius: 6px;
+	padding: 8px 14px;
+	min-height: 38px;
+	border: 1px solid var(--line);
+	background: var(--card);
+	color: var(--ink);
+	cursor: pointer;
+}
+button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+button.main {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--on);
+}
+button.link {
+	border: 0;
+	background: none;
+	padding: 0;
+	min-height: 0;
+	color: var(--accent);
+	font-weight: 500;
+	font-size: 13px;
+}
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.num,
+td:not(:first-child),
+th:not(:first-child) {
+	font-variant-numeric: tabular-nums;
+}
+.contrib {
+	padding: 14px 0;
+	border-top: 1px solid var(--line);
+}
+.contrib .top {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	justify-content: space-between;
+}
+.contrib .row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	align-items: center;
+	margin-top: 8px;
+}
+.contrib .row input[type='range'] {
+	flex: 1 1 170px;
+	width: auto;
+}
+.contrib .row label {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--ink);
+	font-size: 14px;
+	white-space: nowrap;
+}
+.contrib .row label input {
+	width: 74px;
+}
+.contrib .row label input[data-amt] {
+	width: 92px;
+}
+.contrib .row input[type='number'] {
+	margin: 0;
+	text-align: right;
+}
+.contrib select {
+	width: auto;
+	min-height: 32px;
+	padding: 3px 8px;
+	margin: 0;
+}
+.person {
+	margin-bottom: 6px;
+}
+.match {
+	margin: 4px 0 14px;
+}
+.hero {
+	font-size: 46px;
+	font-weight: 650;
+	letter-spacing: -0.03em;
+	line-height: 1.1;
+}
+.bar {
+	display: flex;
+	gap: 2px;
+	height: 26px;
+	margin: 18px 0 12px;
+}
+.bar i {
+	display: block;
+	min-width: 3px;
+	border-radius: 2px;
+	position: relative;
+}
+.bar i:first-child {
+	border-radius: 4px 2px 2px 4px;
+}
+.bar i:last-child {
+	border-radius: 2px 4px 4px 2px;
+}
+.bar i:hover::after,
+.bar i:focus::after {
+	content: attr(data-tip);
+	position: absolute;
+	bottom: calc(100% + 6px);
+	left: 0;
+	white-space: nowrap;
+	background: var(--ink);
+	color: var(--card);
+	font:
+		500 13px/1.3 system-ui,
+		sans-serif;
+	padding: 5px 9px;
+	border-radius: 5px;
+	z-index: 2;
+}
+.bar i:last-child::after,
+.bar i:nth-last-child(2)::after {
+	left: auto !important;
+	right: 0;
+}
+table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 14px;
+}
+th {
+	font-weight: 500;
+	color: var(--mute);
+	font-size: 13px;
+	text-align: left;
+}
+td,
+th {
+	padding: 5px 0;
+}
+td:not(:first-child),
+th:not(:first-child) {
+	text-align: right;
+	padding-left: 10px;
+}
+tr.group td {
+	border-top: 1px solid var(--line);
+	font-weight: 600;
+	padding-top: 8px;
+}
+tr.sub td:first-child {
+	padding-left: 20px;
+	color: var(--mute);
+}
+tr.total td {
+	border-top: 2px solid var(--ink);
+	font-weight: 700;
+}
+.key {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	margin-right: 8px;
+}
+.scroll {
+	overflow-x: auto;
+}
+.note {
+	border-radius: 7px;
+	padding: 10px 12px;
+	font-size: 14px;
+	margin-top: 10px;
+	background: var(--field);
+}
+.note.warn {
+	background: var(--warn-bg);
+}
+.note.good {
+	background: var(--good-bg);
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: end;
+}
+.actions > div {
+	flex: 1 1 170px;
+}
+summary {
+	cursor: pointer;
+	font-weight: 600;
+	font-size: 17px;
+}
+details > *:not(summary) {
+	margin-top: 12px;
+}
+ul {
+	padding-left: 20px;
+	margin: 0;
+}
+li {
+	margin: 5px 0;
+}
+[hidden] {
+	display: none !important;
+}
+@media (max-width: 860px) {
+	main {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 18px 12px;
+	}
+	.side {
+		position: static;
+		grid-row: 2;
+	}
+	.hero {
+		font-size: 40px;
+	}
+}
+@media print {
+	.side {
+		position: static;
+	}
+	button {
+		display: none;
+	}
+	.bar i {
+		print-color-adjust: exact;
+		-webkit-print-color-adjust: exact;
+	}
+}
 </style>
-</head>
-<body>
-<main>
-<header>
-  <div><h1>Meowney <span lang="zh-Hans">招财猫</span></h1><p>The lucky cat paycheck calculator. Set your contributions and see what's left to live on each month.</p></div>
-  <div style="display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center"><label class="check"><input type="checkbox" id="remember">Remember my numbers on this computer</label>
-  <button class="link" id="reset">Reset to defaults</button></div>
-</header>
+	</head>
+	<body>
+		<main>
+			<header>
+				<div>
+					<h1>Meowney <span lang="zh-Hans">招财猫</span></h1>
+					<p>The lucky cat paycheck calculator. Set your contributions and see what's left to live on each month.</p>
+				</div>
+				<div style="display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center">
+					<label class="check"><input type="checkbox" id="remember" />Remember my numbers on this computer</label>
+					<button class="link" id="reset">Reset to defaults</button>
+				</div>
+			</header>
 
-<div>
-<section class="card">
-  <h2>About you</h2>
-  <div class="grid">
-    <label>Tax year<select data-k="year"></select></label>
-    <label>Filing status<select data-k="status"><option value="single">Single</option><option value="mfj">Married, filing jointly</option><option value="mfs">Married, filing separately</option><option value="hoh">Head of household</option></select></label>
-    <label>State<select data-k="state" id="state"></select></label>
-    <label>Children under 17<input type="number" min="0" max="12" data-k="kids"></label>
-    <label>Local income tax, %<input type="number" min="0" max="6" step="0.1" data-k="localPct"></label>
-  </div>
-  <small id="localHint" style="margin-top:8px"></small>
-</section>
+			<div>
+				<section class="card">
+					<h2>About you</h2>
+					<div class="grid">
+						<label>Tax year<select data-k="year"></select></label>
+						<label
+							>Filing status<select data-k="status">
+								<option value="single">Single</option>
+								<option value="mfj">Married, filing jointly</option>
+								<option value="mfs">Married, filing separately</option>
+								<option value="hoh">Head of household</option>
+							</select></label
+						>
+						<label>State<select data-k="state" id="state"></select></label>
+						<label>Children under 17<input type="number" min="0" max="12" data-k="kids" /></label>
+						<label>Local income tax, %<input type="number" min="0" max="6" step="0.1" data-k="localPct" /></label>
+					</div>
+					<small id="localHint" style="margin-top: 8px"></small>
+				</section>
 
-<section class="card">
-  <h2>Fill my accounts for me</h2>
-  <div class="actions">
-    <div><label>Take-home I need each month, $<input type="number" min="0" step="100" data-k="floor"></label></div>
-    <button class="main" id="fit">Save as much as I can</button>
-    <button id="max">Max out everything</button>
-  </div>
-  <small style="margin-top:8px">Fills in this order: employer match, HSA, IRA, then the rest of the 401(k). It stops when your take-home reaches the amount you need.</small>
-  <div id="fitMsg" role="status"></div>
-</section>
+				<section class="card">
+					<h2>Fill my accounts for me</h2>
+					<div class="actions">
+						<div>
+							<label>Take-home I need each month, $<input type="number" min="0" step="100" data-k="floor" /></label>
+						</div>
+						<button class="main" id="fit">Save as much as I can</button>
+						<button id="max">Max out everything</button>
+					</div>
+					<small style="margin-top: 8px"
+						>Fills in this order: employer match, HSA, IRA, then the rest of the 401(k). It stops when your take-home
+						reaches the amount you need.</small
+					>
+					<div id="fitMsg" role="status"></div>
+				</section>
 
-<section class="card" id="contribs"><h2>Contributions</h2><div id="people"></div>
-  <div class="contrib">
-    <div class="top"><h3>HSA</h3><select data-k="hsaCover" aria-label="HSA coverage"><option value="none">Not eligible</option><option value="self">Self-only plan</option><option value="family">Family plan</option></select></div>
-    <div id="hsaRow"></div>
-    <small id="hsaInfo"></small>
-  </div>
-  <div class="contrib grid">
-    <label>Health premiums and other pre-tax, $ a month<input type="number" min="0" step="10" data-k="pretaxMo"></label>
-    <label>After-tax deductions, $ a month<input type="number" min="0" step="10" data-k="posttaxMo"></label>
-  </div>
-</section>
+				<section class="card" id="contribs">
+					<h2>Contributions</h2>
+					<div id="people"></div>
+					<div class="contrib">
+						<div class="top">
+							<h3>HSA</h3>
+							<select data-k="hsaCover" aria-label="HSA coverage">
+								<option value="none">Not eligible</option>
+								<option value="self">Self-only plan</option>
+								<option value="family">Family plan</option>
+							</select>
+						</div>
+						<div id="hsaRow"></div>
+						<small id="hsaInfo"></small>
+					</div>
+					<div class="contrib grid">
+						<label
+							>Health premiums and other pre-tax, $ a month<input type="number" min="0" step="10" data-k="pretaxMo"
+						/></label>
+						<label>After-tax deductions, $ a month<input type="number" min="0" step="10" data-k="posttaxMo" /></label>
+					</div>
+				</section>
 
-<details class="card">
-  <summary>Match it to my paystub</summary>
-  <p class="mute">Copy the "current" column (not year-to-date) from a normal paycheck with no bonus. This sets your pay and deductions, and corrects the income tax estimate to what your employer really withholds.</p>
-  <div class="grid" id="stub">
-    <label>Paid<select id="s-freq"><option value="26">Every two weeks</option><option value="24">Twice a month</option><option value="52">Weekly</option><option value="12">Monthly</option></select></label>
-    <label>Gross pay, $<input type="number" min="0" step="0.01" id="s-gross"></label>
-    <label>Federal income tax, $<input type="number" min="0" step="0.01" id="s-fed"></label>
-    <label>State + local income tax, $<input type="number" min="0" step="0.01" id="s-state"></label>
-    <label>401(k), $<input type="number" min="0" step="0.01" id="s-k"></label>
-    <label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa"></label>
-    <label>Medical, dental, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre"></label>
-    <label>After-tax deductions, $<input type="number" min="0" step="0.01" id="s-post"></label>
-  </div>
-  <button class="main" id="applyStub">Use these numbers</button>
-  <div id="stubMsg" role="status"></div>
-</details>
+				<details class="card">
+					<summary>Match it to my paystub</summary>
+					<p class="mute">
+						Copy the "current" column (not year-to-date) from a normal paycheck with no bonus. This sets your pay and
+						deductions, and corrects the income tax estimate to what your employer really withholds.
+					</p>
+					<div class="grid" id="stub">
+						<label
+							>Paid<select id="s-freq">
+								<option value="26">Every two weeks</option>
+								<option value="24">Twice a month</option>
+								<option value="52">Weekly</option>
+								<option value="12">Monthly</option>
+							</select></label
+						>
+						<label>Gross pay, $<input type="number" min="0" step="0.01" id="s-gross" /></label>
+						<label>Federal income tax, $<input type="number" min="0" step="0.01" id="s-fed" /></label>
+						<label>State + local income tax, $<input type="number" min="0" step="0.01" id="s-state" /></label>
+						<label>401(k), $<input type="number" min="0" step="0.01" id="s-k" /></label>
+						<label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa" /></label>
+						<label>Medical, dental, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
+						<label>After-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
+					</div>
+					<button class="main" id="applyStub">Use these numbers</button>
+					<div id="stubMsg" role="status"></div>
+				</details>
 
-<details class="card">
-  <summary>What this estimate covers</summary>
-  <ul>
-    <li>Federal tax brackets, standard deduction, child tax credit, Social Security, Medicare and contribution limits are the published IRS and SSA figures for the year you pick.</li>
-    <li>State tax is an approximation. It uses 2026 brackets and deductions, plus rate changes already signed into law for 2027. Head of household uses the state's single brackets, and some state credits and phase-outs are left out.</li>
-    <li>It assumes wages are your only income and you take the standard deduction. Side income, investments, bonuses, tips, overtime and itemizing are not included.</li>
-    <li>"Take-home" is after IRA deposits, even though you usually make those yourself from your bank account.</li>
-    <li>Your numbers are never sent anywhere, and sending someone this file does not send them your numbers. They are forgotten when you close the page unless you tick "Remember my numbers". Leave that off on a shared computer: saved numbers are not encrypted, and other pages opened from files on this computer may be able to read them.</li>
-  </ul>
-  <p class="mute">For planning only. This is not tax advice.</p>
-</details>
-</div>
+				<details class="card">
+					<summary>What this estimate covers</summary>
+					<ul>
+						<li>
+							Federal tax brackets, standard deduction, child tax credit, Social Security, Medicare and contribution
+							limits are the published IRS and SSA figures for the year you pick.
+						</li>
+						<li>
+							State tax is an approximation. It uses 2026 brackets and deductions, plus rate changes already signed into
+							law for 2027. Head of household uses the state's single brackets, and some state credits and phase-outs
+							are left out.
+						</li>
+						<li>
+							It assumes wages are your only income and you take the standard deduction. Side income, investments,
+							bonuses, tips, overtime and itemizing are not included.
+						</li>
+						<li>
+							"Take-home" is after IRA deposits, even though you usually make those yourself from your bank account.
+						</li>
+						<li>
+							Your numbers are never sent anywhere, and sending someone this file does not send them your numbers. They
+							are forgotten when you close the page unless you tick "Remember my numbers". Leave that off on a shared
+							computer: saved numbers are not encrypted, and other pages opened from files on this computer may be able
+							to read them.
+						</li>
+					</ul>
+					<p class="mute">For planning only. This is not tax advice.</p>
+				</details>
+			</div>
 
-<div class="side">
-<section class="card" aria-live="polite">
-  <div class="top-result"><div>
-  <div class="lab" id="heroLab">Monthly take-home</div>
-  <div class="hero num" id="hero"></div>
-  <p class="mute" id="heroSub">The calculator isn't running. Download this file and open it in a computer's web browser. If it still doesn't run, the file may have been changed since it was made.</p>
-  </div>
-    <svg id="cat" viewBox="0 0 176 200" role="img" aria-label="A calico lucky cat with one paw raised" data-mood="calm">
-      <g stroke="#3b2a22" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="#fffaf0">
-        <path d="M38 186c-26 4-34-20-20-30" fill="none" stroke-width="14"/><path d="M38 186c-26 4-34-20-20-30" fill="none" stroke="#e08a2e" stroke-width="9"/>
-        <path d="M36 190c-8-48 4-84 46-84s54 36 46 84z"/>
-        <path d="M38 158c14 0 18 14 14 31H36c-1-11-1-21 2-31z" fill="#e08a2e"/>
-        <g class="paw"><path d="M118 132c10-14 12-36 10-58 0-18 30-18 30 0 2 32-8 58-28 72z"/><path d="M137 66v8M149 66v8" fill="none" stroke-width="2.500"/></g>
-        <path d="M30 24l26 16c16-6 36-6 52 0l26-16c6 22 6 38 4 52-4 26-28 38-56 38s-52-12-56-38c-2-14-2-30 4-52z"/>
-        <path d="M30 24l26 16c-4 14-14 24-29 28-1-14 0-28 3-44z" fill="#e08a2e"/><path d="M134 24l-26 16c2 12 12 22 30 24 1-12 0-26-4-40z" fill="#3b2a22"/>
-        <path d="M44 109c24 11 52 11 76 0v11c-24 11-52 11-76 0z" fill="#c8322b"/><circle cx="82" cy="126" r="9" fill="#ffd674"/><path d="M82 127v7" stroke-width="2.500"/>
-        <ellipse cx="86" cy="162" rx="21" ry="26" fill="#f0b43c"/><path d="M52 150c8-4 16 0 18 8 0 8-10 10-18 6z"/>
-        <ellipse cx="60" cy="189" rx="17" ry="8"/><ellipse cx="110" cy="189" rx="17" ry="8"/>
-      </g>
-      <text x="87" y="158" text-anchor="middle" font-size="17" font-weight="700" fill="#7d1713" lang="zh-Hans">招</text><text x="87" y="177" text-anchor="middle" font-size="17" font-weight="700" fill="#7d1713" lang="zh-Hans">财</text>
-      <g stroke="#3b2a22" stroke-width="2.500" stroke-linecap="round" fill="none"><path d="M34 82l-18-3M35 90l-17 4M130 82l18-3M129 90l17 4"/><path d="M78 84h8l-4 5z" fill="#c8322b" stroke="none"/></g>
-      <g stroke="#3b2a22" stroke-width="3" stroke-linecap="round" fill="none">
-        <g class="mood calm"><circle cx="60" cy="74" r="4.500" fill="#3b2a22"/><circle cx="104" cy="74" r="4.500" fill="#3b2a22"/><path d="M73 91c3 5 8 4 9-1 1 5 6 6 9 1"/></g>
-        <g class="mood happy"><path d="M52 76c3-9 13-9 16 0M96 76c3-9 13-9 16 0"/><path d="M72 91c4 13 16 13 20 0z" fill="#c8322b"/></g>
-        <g class="mood worried"><circle cx="60" cy="76" r="4.500" fill="#3b2a22"/><circle cx="104" cy="76" r="4.500" fill="#3b2a22"/><path d="M51 66l14-5M113 66l-14-5M75 97c4-6 10-6 14 0"/></g>
-        <g class="mood nap"><path d="M52 73c3 6 13 6 16 0M96 73c3 6 13 6 16 0M77 93c3 2 7 2 10 0"/></g>
-      </g>
-      <g class="mood happy" fill="#f0b43c" stroke="#3b2a22" stroke-width="2"><circle cx="14" cy="28" r="8"/><circle cx="160" cy="22" r="8"/><circle cx="10" cy="118" r="7"/></g>
-    </svg></div>
-  <p id="catSay"></p>
-  <div class="bar" id="bar"></div>
-  <table id="flow"></table>
-  <div id="alerts"></div>
-</section>
-<section class="card">
-  <h2 id="limTitle">Your limits</h2>
-  <div class="scroll"><table id="limits"></table></div>
-  <div id="limNotes"></div>
-</section>
-</div>
-</main>
+			<div class="side">
+				<section class="card" aria-live="polite">
+					<div class="top-result">
+						<div>
+							<div class="lab" id="heroLab">Monthly take-home</div>
+							<div class="hero num" id="hero"></div>
+							<p class="mute" id="heroSub">
+								The calculator isn't running. Download this file and open it in a computer's web browser. If it still
+								doesn't run, the file may have been changed since it was made.
+							</p>
+						</div>
+						<svg
+							id="cat"
+							viewBox="0 0 176 200"
+							role="img"
+							aria-label="A calico lucky cat with one paw raised"
+							data-mood="calm"
+						>
+							<g stroke="#3b2a22" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="#fffaf0">
+								<path d="M38 186c-26 4-34-20-20-30" fill="none" stroke-width="14" />
+								<path d="M38 186c-26 4-34-20-20-30" fill="none" stroke="#e08a2e" stroke-width="9" />
+								<path d="M36 190c-8-48 4-84 46-84s54 36 46 84z" />
+								<path d="M38 158c14 0 18 14 14 31H36c-1-11-1-21 2-31z" fill="#e08a2e" />
+								<g class="paw">
+									<path d="M118 132c10-14 12-36 10-58 0-18 30-18 30 0 2 32-8 58-28 72z" />
+									<path d="M137 66v8M149 66v8" fill="none" stroke-width="2.500" />
+								</g>
+								<path
+									d="M30 24l26 16c16-6 36-6 52 0l26-16c6 22 6 38 4 52-4 26-28 38-56 38s-52-12-56-38c-2-14-2-30 4-52z"
+								/>
+								<path d="M30 24l26 16c-4 14-14 24-29 28-1-14 0-28 3-44z" fill="#e08a2e" />
+								<path d="M134 24l-26 16c2 12 12 22 30 24 1-12 0-26-4-40z" fill="#3b2a22" />
+								<path d="M44 109c24 11 52 11 76 0v11c-24 11-52 11-76 0z" fill="#c8322b" />
+								<circle cx="82" cy="126" r="9" fill="#ffd674" />
+								<path d="M82 127v7" stroke-width="2.500" />
+								<ellipse cx="86" cy="162" rx="21" ry="26" fill="#f0b43c" />
+								<path d="M52 150c8-4 16 0 18 8 0 8-10 10-18 6z" />
+								<ellipse cx="60" cy="189" rx="17" ry="8" />
+								<ellipse cx="110" cy="189" rx="17" ry="8" />
+							</g>
+							<text x="87" y="158" text-anchor="middle" font-size="17" font-weight="700" fill="#7d1713" lang="zh-Hans">
+								招
+							</text>
+							<text x="87" y="177" text-anchor="middle" font-size="17" font-weight="700" fill="#7d1713" lang="zh-Hans">
+								财
+							</text>
+							<g stroke="#3b2a22" stroke-width="2.500" stroke-linecap="round" fill="none">
+								<path d="M34 82l-18-3M35 90l-17 4M130 82l18-3M129 90l17 4" />
+								<path d="M78 84h8l-4 5z" fill="#c8322b" stroke="none" />
+							</g>
+							<g stroke="#3b2a22" stroke-width="3" stroke-linecap="round" fill="none">
+								<g class="mood calm">
+									<circle cx="60" cy="74" r="4.500" fill="#3b2a22" />
+									<circle cx="104" cy="74" r="4.500" fill="#3b2a22" />
+									<path d="M73 91c3 5 8 4 9-1 1 5 6 6 9 1" />
+								</g>
+								<g class="mood happy">
+									<path d="M52 76c3-9 13-9 16 0M96 76c3-9 13-9 16 0" />
+									<path d="M72 91c4 13 16 13 20 0z" fill="#c8322b" />
+								</g>
+								<g class="mood worried">
+									<circle cx="60" cy="76" r="4.500" fill="#3b2a22" />
+									<circle cx="104" cy="76" r="4.500" fill="#3b2a22" />
+									<path d="M51 66l14-5M113 66l-14-5M75 97c4-6 10-6 14 0" />
+								</g>
+								<g class="mood nap"><path d="M52 73c3 6 13 6 16 0M96 73c3 6 13 6 16 0M77 93c3 2 7 2 10 0" /></g>
+							</g>
+							<g class="mood happy" fill="#f0b43c" stroke="#3b2a22" stroke-width="2">
+								<circle cx="14" cy="28" r="8" />
+								<circle cx="160" cy="22" r="8" />
+								<circle cx="10" cy="118" r="7" />
+							</g>
+						</svg>
+					</div>
+					<p id="catSay"></p>
+					<div class="bar" id="bar"></div>
+					<table id="flow"></table>
+					<div id="alerts"></div>
+				</section>
+				<section class="card">
+					<h2 id="limTitle">Your limits</h2>
+					<div class="scroll"><table id="limits"></table></div>
+					<div id="limNotes"></div>
+				</section>
+			</div>
+		</main>
 
-<script id="engine">
-// Pure tax engine: no DOM access, so tests can load it alone.
+		<script>
+(() => {
+'use strict';
+// Tax figures, updated once a year. No logic here.
 // Sources: Rev. Proc. 2025-32 / 2026-35, Notice 2025-67 / 2026-66, Rev. Proc. 2025-19 / 2026-24, SSA.
 const RATES = [10, 12, 22, 24, 32, 35, 37];
+// prettier-ignore
 const FED = {
   2026: {
     starts: { single: [0,12400,50400,105700,201775,256225,640600], mfj: [0,24800,100800,211400,403550,512450,768700],
@@ -227,6 +721,7 @@ const FED = {
 
 // Tax Foundation 2026 table, updated for laws signed later in 2026.
 // s/j: [bracket start, rate %] single/joint. d: standard deduction. x: exemptions, c: credits [single, joint, per child].
+// prettier-ignore
 const STATES = {
   AL: { n:"Alabama", s:[[0,2],[500,4],[3000,5]], j:[[0,2],[1000,4],[6000,5]], d:[2500,5000], x:[1500,3000,500] },
   AK: { n:"Alaska" },
@@ -281,6 +776,7 @@ const STATES = {
   WY: { n:"Wyoming" },
 };
 // Enacted changes to STATES, by tax year. Each year replaces the whole bracket list.
+// prettier-ignore
 const STATE_CHANGES = { 2027: {
   HI: { s:[[0,1.4],[9600,2.5],[14400,5],[19200,6.4],[24000,6.8],[36000,7.2],[48000,7.6],[125000,7.9],[175000,8.25],[225000,9],[275000,10],[325000,11],[500000,13]],
         j:[[0,1.4],[19200,2.5],[28800,5],[38400,6.4],[48000,6.8],[72000,7.2],[96000,7.6],[250000,7.9],[350000,8.25],[450000,9],[550000,10],[650000,11],[1000000,13]] },
@@ -291,298 +787,479 @@ const STATE_CHANGES = { 2027: {
         j:[[0,3.8],[17150,4.3],[23600,5.05],[27900,5.3],[161550,5.8],[323200,6.85],[2155350,9.65],[5000000,10.3],[25000000,10.9]] },
   RI: { s:[[0,3.75],[82050,4.75],[186450,5.99],[1000000,6.99]] },
 } };
-const FEDERAL_STD_STATES = ['CO','ID','IA','MO','MT','NM','ND','DC'];
+const FEDERAL_STD_STATES = ['CO', 'ID', 'IA', 'MO', 'MT', 'NM', 'ND', 'DC'];
 
 // Employee-paid state programs (disability, paid leave): [rate %, wage cap]. 'ss' = Social Security wage base.
+// prettier-ignore
 const PROGRAMS = {
   2026: { CA:[[1.3]], CO:[[.44,'ss']], CT:[[.5,'ss']], DE:[[.4,'ss']], HI:[[.5,78000]], MA:[[.46,'ss']], ME:[[.5,'ss']], MN:[[.44,185000]],
           NJ:[[.42,171100],[.425,44800]], NY:[[.432,95349],[.5,6240]], OR:[[.6,'ss']], PA:[[.07]], RI:[[1.1,100000]], WA:[[.8071,'ss'],[.58]] },
   2027: { CA:[[1.4]], CO:[[.43,'ss']], CT:[[.5,'ss']], DE:[[.4,'ss']], HI:[[.5,81337]], MA:[[.46,'ss']], MD:[[.45,'ss']], ME:[[.5,'ss']], MN:[[.44,192000]],
           NJ:[[.48,177100],[.425,46400]], NY:[[.452,99958],[.5,6240]], OR:[[.6,'ss']], PA:[[.07]], RI:[[1.2,100000]], WA:[[.8484,'ss'],[.58]] },
 };
-const NO_401K_DEDUCTION = ['PA'], NO_HSA_DEDUCTION = ['CA','NJ'], NO_IRA_DEDUCTION = ['PA','NJ','MA'], NO_PREMIUM_DEDUCTION = ['NJ'];
+// States that still tax money put into these accounts.
+const NO_401K_DEDUCTION = ['PA'];
+const NO_HSA_DEDUCTION = ['CA', 'NJ'];
+const NO_IRA_DEDUCTION = ['PA', 'NJ', 'MA'];
+const NO_PREMIUM_DEDUCTION = ['NJ'];
 
-const pos = x => Math.max(0, x);
+// Works out taxes, limits and take-home for a plan. Pure: same plan in, same numbers out.
+
+const pos = (x) => Math.max(0, x);
 function bracketTax(income, brackets) {
-  let tax = 0;
-  brackets.forEach(([start, rate], i) => {
-    const end = i + 1 < brackets.length ? brackets[i + 1][0] : Infinity;
-    tax += pos(Math.min(income, end) - start) * rate / 100;
-  });
-  return tax;
+	let tax = 0;
+	brackets.forEach(([start, rate], i) => {
+		const end = i + 1 < brackets.length ? brackets[i + 1][0] : Infinity;
+		tax += (pos(Math.min(income, end) - start) * rate) / 100;
+	});
+	return tax;
 }
 // IRS phase-out rule: round up to $10, and never below $200 until fully phased out.
 function phaseLimit(limit, income, [lo, hi]) {
-  if (income <= lo) return limit;
-  if (income >= hi) return 0;
-  return Math.min(limit, Math.max(200, Math.ceil(limit * (hi - income) / (hi - lo) / 10 - 1e-9) * 10));
+	if (income <= lo) return limit;
+	if (income >= hi) return 0;
+	return Math.min(limit, Math.max(200, Math.ceil((limit * (hi - income)) / (hi - lo) / 10 - 1e-9) * 10));
 }
 function k401Limits(age, Y) {
-  return { base: Y.k, catchup: age >= 60 && age <= 63 ? Y.k60 : age >= 50 ? Y.k50 : 0 };
+	return { base: Y.k, catchup: age >= 60 && age <= 63 ? Y.k60 : age >= 50 ? Y.k50 : 0 };
 }
 
 function stateTax(s, Y, w) {
-  const base = STATES[s.state], joint = s.status === 'mfj' ? 1 : 0;
-  if (!base.s) return 0;
-  const over = STATE_CHANGES[s.year]?.[s.state] || {};
-  const brackets = joint ? over.j || over.s || base.j || base.s : over.s || base.s;
-  const kids = s.kids, d = base.d || [0,0], x = base.x || [0,0,0], c = base.c || [0,0,0];
-  let agi = w.gross;
-  if (!NO_401K_DEDUCTION.includes(s.state)) agi -= w.kTrad;
-  if (!NO_HSA_DEDUCTION.includes(s.state)) agi -= w.hsa;
-  if (!NO_PREMIUM_DEDUCTION.includes(s.state)) agi -= w.pretax;
-  if (!NO_IRA_DEDUCTION.includes(s.state)) agi -= w.iraDeduct;
-  agi = pos(agi);
-  let std = FEDERAL_STD_STATES.includes(s.state) ? Y.std[joint ? 'mfj' : 'single'] : d[joint];
-  let exempt = x[joint], credit = c[joint] + kids * c[2];
-  if (s.state === 'WI') std = pos(std - (joint ? .19778 * pos(agi - 29020) : .12 * pos(agi - 20110)));
-  if (s.state === 'SC') std *= 1 - Math.min(1, joint ? pos(agi - 80000) / 110000 : pos(agi - 40000) / 55000);
-  if (s.state === 'CT') exempt = pos(exempt - pos(agi - (joint ? 48000 : 30000)));
-  if (s.state === 'UT') credit += pos(.06 * Y.std[joint ? 'mfj' : 'single'] - .013 * pos(agi - (joint ? 36426 : 18213)));
-  if (s.state === 'AL') exempt += w.federal;
-  if (s.state === 'OR') exempt += Math.min(w.federal, 8500) * (1 - Math.min(1, pos(agi - (joint ? 250000 : 125000)) / (joint ? 40000 : 20000)));
-  if (s.state === 'MO') exempt += w.federal * (agi <= 25000 ? .35 : agi <= 50000 ? .25 : agi <= 100000 ? .15 : agi <= 125000 ? .05 : 0);
-  const taxable = pos(agi - std - exempt - kids * x[2]);
-  return pos(bracketTax(taxable, brackets) - credit) + taxable * s.localPct / 100;
+	const base = STATES[s.state],
+		joint = s.status === 'mfj' ? 1 : 0;
+	if (!base.s) return 0;
+	const over = STATE_CHANGES[s.year]?.[s.state] || {};
+	const brackets = joint ? over.j || over.s || base.j || base.s : over.s || base.s;
+	const kids = s.kids,
+		d = base.d || [0, 0],
+		x = base.x || [0, 0, 0],
+		c = base.c || [0, 0, 0];
+	let agi = w.gross;
+	if (!NO_401K_DEDUCTION.includes(s.state)) agi -= w.kTrad;
+	if (!NO_HSA_DEDUCTION.includes(s.state)) agi -= w.hsa;
+	if (!NO_PREMIUM_DEDUCTION.includes(s.state)) agi -= w.pretax;
+	if (!NO_IRA_DEDUCTION.includes(s.state)) agi -= w.iraDeduct;
+	agi = pos(agi);
+	let std = FEDERAL_STD_STATES.includes(s.state) ? Y.std[joint ? 'mfj' : 'single'] : d[joint];
+	let exempt = x[joint],
+		credit = c[joint] + kids * c[2];
+	if (s.state === 'WI') std = pos(std - (joint ? 0.19778 * pos(agi - 29020) : 0.12 * pos(agi - 20110)));
+	if (s.state === 'SC') std *= 1 - Math.min(1, joint ? pos(agi - 80000) / 110000 : pos(agi - 40000) / 55000);
+	if (s.state === 'CT') exempt = pos(exempt - pos(agi - (joint ? 48000 : 30000)));
+	if (s.state === 'UT')
+		credit += pos(0.06 * Y.std[joint ? 'mfj' : 'single'] - 0.013 * pos(agi - (joint ? 36426 : 18213)));
+	if (s.state === 'AL') exempt += w.federal;
+	if (s.state === 'OR')
+		exempt +=
+			Math.min(w.federal, 8500) * (1 - Math.min(1, pos(agi - (joint ? 250000 : 125000)) / (joint ? 40000 : 20000)));
+	if (s.state === 'MO')
+		exempt += w.federal * (agi <= 25000 ? 0.35 : agi <= 50000 ? 0.25 : agi <= 100000 ? 0.15 : agi <= 125000 ? 0.05 : 0);
+	const taxable = pos(agi - std - exempt - kids * x[2]);
+	return pos(bracketTax(taxable, brackets) - credit) + (taxable * s.localPct) / 100;
 }
 
 function compute(s) {
-  const Y = FED[s.year], joint = s.status === 'mfj';
-  const input = joint ? s.persons : s.persons.slice(0, 1);
-  const gross = input.reduce((a, p) => a + p.salary, 0);
-  const pretax = Math.min(s.pretaxMo * 12, input[0].salary);
-  const hsaLimit = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (input[0].age >= 55 ? 1000 : 0);
-  const hsa = Math.min(s.hsaPct / 100 * input[0].salary, hsaLimit, input[0].salary - pretax);
+	const Y = FED[s.year],
+		joint = s.status === 'mfj';
+	const input = joint ? s.persons : s.persons.slice(0, 1);
+	const gross = input.reduce((a, p) => a + p.salary, 0);
+	const pretax = Math.min(s.pretaxMo * 12, input[0].salary);
+	const hsaLimit = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (input[0].age >= 55 ? 1000 : 0);
+	const hsa = Math.min((s.hsaPct / 100) * input[0].salary, hsaLimit, input[0].salary - pretax);
 
-  const people = input.map(p => {
-    const { base, catchup } = k401Limits(p.age, Y);
-    const kLimit = p.plan ? Math.min(base + catchup, p.salary) : 0;
-    const k = Math.min(p.kPct / 100 * p.salary, kLimit);
-    // High earners' catch-up dollars must be Roth.
-    const forcedRoth = p.salary > Y.rothCatchupWage ? pos(k - base) : 0;
-    const kTrad = p.kType === 'roth' ? 0 : k - forcedRoth;
-    const matchPay = Math.min(p.salary, Y.compCap) * p.matchUpTo / 100;
-    const match = p.plan ? Math.min(Math.min(k, matchPay) * p.matchRate / 100, pos(Y.kTotal - Math.min(k, base))) : 0;
-    const missedMatch = p.plan ? pos(Math.min(matchPay, kLimit) - k) * p.matchRate / 100 : 0;
-    return { ...p, k, kTrad, kRoth: k - kTrad, forcedRoth, kLimit, match, missedMatch };
-  });
+	const people = input.map((p) => {
+		const { base, catchup } = k401Limits(p.age, Y);
+		const kLimit = p.plan ? Math.min(base + catchup, p.salary) : 0;
+		const k = Math.min((p.kPct / 100) * p.salary, kLimit);
+		// High earners' catch-up dollars must be Roth.
+		const forcedRoth = p.salary > Y.rothCatchupWage ? pos(k - base) : 0;
+		const kTrad = p.kType === 'roth' ? 0 : k - forcedRoth;
+		const matchPay = (Math.min(p.salary, Y.compCap) * p.matchUpTo) / 100;
+		const match = p.plan ? Math.min((Math.min(k, matchPay) * p.matchRate) / 100, pos(Y.kTotal - Math.min(k, base))) : 0;
+		const missedMatch = p.plan ? (pos(Math.min(matchPay, kLimit) - k) * p.matchRate) / 100 : 0;
+		return { ...p, k, kTrad, kRoth: k - kTrad, forcedRoth, kLimit, match, missedMatch };
+	});
 
-  const kTrad = people.reduce((a, p) => a + p.kTrad, 0);
-  const magi = pos(gross - pretax - hsa - kTrad);
-  let iraRoom = pos(gross - people.reduce((a, p) => a + p.k, 0));
-  people.forEach((p, i) => {
-    const full = Y.ira + (p.age >= 50 ? Y.ira50 : 0);
-    p.rothLimit = phaseLimit(full, magi, Y.roth[s.status]);
-    p.iraLimit = Math.min(p.iraType === 'roth' ? p.rothLimit : full, iraRoom);
-    // IRA percentages are of household pay when filing jointly, so a non-earning spouse can contribute.
-    p.iraBase = joint ? gross : p.salary;
-    p.ira = Math.min(p.iraPct / 100 * p.iraBase, p.iraLimit);
-    iraRoom -= p.ira;
-    const other = joint ? people[1 - i] : null;
-    p.deductLimit = p.plan ? phaseLimit(full, magi, Y.trad[s.status])
-      : other && other.plan ? phaseLimit(full, magi, Y.tradSpouse) : full;
-    p.iraDeduct = p.iraType === 'trad' ? Math.min(p.ira, p.deductLimit) : 0;
-  });
-  const iraDeduct = people.reduce((a, p) => a + p.iraDeduct, 0);
-  const agi = pos(magi - iraDeduct);
+	const kTrad = people.reduce((a, p) => a + p.kTrad, 0);
+	const magi = pos(gross - pretax - hsa - kTrad);
+	let iraRoom = pos(gross - people.reduce((a, p) => a + p.k, 0));
+	people.forEach((p, i) => {
+		const full = Y.ira + (p.age >= 50 ? Y.ira50 : 0);
+		p.rothLimit = phaseLimit(full, magi, Y.roth[s.status]);
+		p.iraLimit = Math.min(p.iraType === 'roth' ? p.rothLimit : full, iraRoom);
+		// IRA percentages are of household pay when filing jointly, so a non-earning spouse can contribute.
+		p.iraBase = joint ? gross : p.salary;
+		p.ira = Math.min((p.iraPct / 100) * p.iraBase, p.iraLimit);
+		iraRoom -= p.ira;
+		const other = joint ? people[1 - i] : null;
+		p.deductLimit = p.plan
+			? phaseLimit(full, magi, Y.trad[s.status])
+			: other && other.plan
+				? phaseLimit(full, magi, Y.tradSpouse)
+				: full;
+		p.iraDeduct = p.iraType === 'trad' ? Math.min(p.ira, p.deductLimit) : 0;
+	});
+	const iraDeduct = people.reduce((a, p) => a + p.iraDeduct, 0);
+	const agi = pos(magi - iraDeduct);
 
-  const seniors = people.filter(p => p.age >= 65).length;
-  const seniorBonus = s.status === 'mfs' ? 0 : seniors * pos(6000 - .06 * pos(agi - (joint ? 150000 : 75000)));
-  const deduction = Y.std[s.status] + seniors * Y.aged[s.status] + seniorBonus;
-  const beforeCredit = bracketTax(pos(agi - deduction), Y.starts[s.status].map((b, i) => [b, RATES[i]]));
-  const ctc = pos(s.kids * Y.ctc - 50 * Math.ceil(pos(agi - (joint ? 400000 : 200000)) / 1000));
-  const adj = s.adj || { federal: 0, state: 0 };
-  const federal = pos(beforeCredit - ctc);
+	const seniors = people.filter((p) => p.age >= 65).length;
+	const seniorBonus = s.status === 'mfs' ? 0 : seniors * pos(6000 - 0.06 * pos(agi - (joint ? 150000 : 75000)));
+	const deduction = Y.std[s.status] + seniors * Y.aged[s.status] + seniorBonus;
+	const beforeCredit = bracketTax(
+		pos(agi - deduction),
+		Y.starts[s.status].map((b, i) => [b, RATES[i]])
+	);
+	const ctc = pos(s.kids * Y.ctc - 50 * Math.ceil(pos(agi - (joint ? 400000 : 200000)) / 1000));
+	const adj = s.adj || { federal: 0, state: 0 };
+	const federal = pos(beforeCredit - ctc);
 
-  const ficaPay = people.map((p, i) => pos(p.salary - (i ? 0 : pretax + hsa)));
-  const totalFicaPay = ficaPay.reduce((a, b) => a + b, 0);
-  const fica = ficaPay.reduce((a, w) => a + Math.min(w, Y.ssBase) * .062 + w * .0145, 0)
-    + .009 * pos(totalFicaPay - (joint ? 250000 : s.status === 'mfs' ? 125000 : 200000));
-  const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, federal });
-  const programs = people.reduce((a, p) => a + (PROGRAMS[s.year][s.state] || [])
-    .reduce((b, [rate, cap]) => b + Math.min(p.salary, cap === 'ss' ? Y.ssBase : cap || Infinity) * rate / 100, 0), 0);
+	const ficaPay = people.map((p, i) => pos(p.salary - (i ? 0 : pretax + hsa)));
+	const totalFicaPay = ficaPay.reduce((a, b) => a + b, 0);
+	const fica =
+		ficaPay.reduce((a, w) => a + Math.min(w, Y.ssBase) * 0.062 + w * 0.0145, 0) +
+		0.009 * pos(totalFicaPay - (joint ? 250000 : s.status === 'mfs' ? 125000 : 200000));
+	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, federal });
+	const programs = people.reduce(
+		(a, p) =>
+			a +
+			(PROGRAMS[s.year][s.state] || []).reduce(
+				(b, [rate, cap]) => b + (Math.min(p.salary, cap === 'ss' ? Y.ssBase : cap || Infinity) * rate) / 100,
+				0
+			),
+		0
+	);
 
-  const r = { gross, magi, hsa, hsaLimit, pretax, posttax: s.posttaxMo * 12, people, fica, programs,
-    federal: pos(federal + adj.federal), state: pos(state + adj.state),
-    k: people.reduce((a, p) => a + p.k, 0), ira: people.reduce((a, p) => a + p.ira, 0), match: people.reduce((a, p) => a + p.match, 0) };
-  r.taxes = r.federal + r.state + r.fica + r.programs;
-  r.saved = r.k + r.ira + r.hsa;
-  r.other = r.pretax + r.posttax;
-  r.net = r.gross - r.taxes - r.saved - r.other;
-  return r;
+	const r = {
+		gross,
+		magi,
+		hsa,
+		hsaLimit,
+		pretax,
+		posttax: s.posttaxMo * 12,
+		people,
+		fica,
+		programs,
+		federal: pos(federal + adj.federal),
+		state: pos(state + adj.state),
+		k: people.reduce((a, p) => a + p.k, 0),
+		ira: people.reduce((a, p) => a + p.ira, 0),
+		match: people.reduce((a, p) => a + p.match, 0)
+	};
+	r.taxes = r.federal + r.state + r.fica + r.programs;
+	r.saved = r.k + r.ira + r.hsa;
+	r.other = r.pretax + r.posttax;
+	r.net = r.gross - r.taxes - r.saved - r.other;
+	return r;
 }
 
-const withoutSaving = s => ({ ...s, hsaPct: 0, persons: s.persons.map(p => ({ ...p, kPct: 0, iraPct: 0 })) });
+const withoutSaving = (s) => ({
+	...s,
+	hsaPct: 0,
+	persons: s.persons.map((p) => ({ ...p, kPct: 0, iraPct: 0 }))
+});
 
-// Fill accounts in priority order while annual take-home stays at or above the floor.
-function optimize(s, monthlyFloor) {
-  const out = withoutSaving(s), floor = monthlyFloor * 12;
-  if (compute(out).net < floor) return { state: out, reachable: false };
-  const count = s.status === 'mfj' ? 2 : 1;
-  const fill = (get, set, target) => {
-    const from = get(), to = target();
-    if (!(to > from)) return;
-    set(to);
-    if (compute(out).net >= floor) return;
-    let lo = from, hi = to;
-    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; set(mid); compute(out).net >= floor ? lo = mid : hi = mid; }
-    set(lo);
-  };
-  const each = fn => { for (let i = 0; i < count; i++) fn(out.persons[i], i); };
-  const pct = (amount, base) => base > 0 ? amount / base * 100 : 0;
-  // Second pass: pre-tax 401(k) money lowers income, which can reopen Roth IRA room.
-  for (let pass = 0; pass < 2; pass++) {
-    each((p, i) => fill(() => p.kPct, v => p.kPct = v, () => p.matchRate > 0 ? Math.min(p.matchUpTo, pct(compute(out).people[i].kLimit, p.salary)) : 0));
-    fill(() => out.hsaPct, v => out.hsaPct = v, () => pct(compute(out).hsaLimit, out.persons[0].salary));
-    each((p, i) => fill(() => p.iraPct, v => p.iraPct = v, () => { const q = compute(out).people[i]; return pct(q.iraLimit, q.iraBase); }));
-    each((p, i) => fill(() => p.kPct, v => p.kPct = v, () => pct(compute(out).people[i].kLimit, p.salary)));
-  }
-  return { state: out, reachable: true };
-}
-
-// Turn one paystub into settings plus a yearly correction to the income tax estimates.
-function applyPaystub(s, stub) {
-  const n = stub.freq, salary = stub.gross * n, [me, spouse] = s.persons;
-  const pct = x => stub.gross > 0 ? x / stub.gross * 100 : 0;
-  const out = { ...s, pretaxMo: stub.pre * n / 12, posttaxMo: stub.post * n / 12, hsaPct: pct(stub.hsa),
-    hsaCover: stub.hsa > 0 && s.hsaCover === 'none' ? 'self' : s.hsaCover, adj: { federal: 0, state: 0 },
-    persons: [{ ...me, salary, kPct: pct(stub.k), plan: me.plan || stub.k > 0 }, spouse] };
-  // With two incomes one stub can't be compared to the household's tax.
-  const calibrated = !(s.status === 'mfj' && spouse.salary > 0);
-  if (calibrated) {
-    // Employers don't know about IRA deposits, so compare without them.
-    const est = compute({ ...out, persons: out.persons.map(p => ({ ...p, iraPct: 0 })) });
-    out.adj = { federal: stub.fed * n - est.federal, state: stub.state * n - est.state };
-  }
-  return { state: cleanState(out), calibrated };
-}
+// The default plan, and the rules every input must obey.
 
 const DEFAULTS = {
-  year: 2027, status: 'single', state: 'CA', kids: 0, localPct: 0, floor: 3500,
-  hsaCover: 'none', hsaPct: 0, pretaxMo: 150, posttaxMo: 0, adj: { federal: 0, state: 0 },
-  persons: [
-    { salary: 85000, age: 30, plan: true, kPct: 10, kType: 'trad', matchRate: 50, matchUpTo: 6, iraPct: 5, iraType: 'roth' },
-    { salary: 0, age: 30, plan: false, kPct: 0, kType: 'trad', matchRate: 0, matchUpTo: 0, iraPct: 0, iraType: 'roth' },
-  ],
+	year: 2027,
+	status: 'single',
+	state: 'CA',
+	kids: 0,
+	localPct: 0,
+	floor: 3500,
+	hsaCover: 'none',
+	hsaPct: 0,
+	pretaxMo: 150,
+	posttaxMo: 0,
+	adj: { federal: 0, state: 0 },
+	persons: [
+		{
+			salary: 85000,
+			age: 30,
+			plan: true,
+			kPct: 10,
+			kType: 'trad',
+			matchRate: 50,
+			matchUpTo: 6,
+			iraPct: 5,
+			iraType: 'roth'
+		},
+		{ salary: 0, age: 30, plan: false, kPct: 0, kType: 'trad', matchRate: 0, matchUpTo: 0, iraPct: 0, iraType: 'roth' }
+	]
 };
 
 // The only rules for what a setting may hold. Typed fields, paystubs and saved data all pass through them.
 const MAX_MONEY = 1e8;
-const money = { min: 0, max: MAX_MONEY }, percent = { min: 0, max: 100 };
+const money = { min: 0, max: MAX_MONEY },
+	percent = { min: 0, max: 100 };
 const RULES = {
-  year: { choices: Object.keys(FED).map(Number) }, status: { choices: ['single','mfj','mfs','hoh'] }, state: { choices: Object.keys(STATES) },
-  hsaCover: { choices: ['none','self','family'] }, kType: { choices: ['trad','roth'] }, iraType: { choices: ['trad','roth'] },
-  kids: { min: 0, max: 12, whole: true }, age: { min: 16, max: 100, whole: true }, localPct: { min: 0, max: 6 },
-  salary: money, floor: money, pretaxMo: money, posttaxMo: money,
-  hsaPct: percent, kPct: percent, iraPct: percent, matchUpTo: percent, matchRate: { min: 0, max: 200 },
-  plan: { flag: true }, federal: { min: -MAX_MONEY, max: MAX_MONEY }, stateAdj: { min: -MAX_MONEY, max: MAX_MONEY },
+	year: { choices: Object.keys(FED).map(Number) },
+	status: { choices: ['single', 'mfj', 'mfs', 'hoh'] },
+	state: { choices: Object.keys(STATES) },
+	hsaCover: { choices: ['none', 'self', 'family'] },
+	kType: { choices: ['trad', 'roth'] },
+	iraType: { choices: ['trad', 'roth'] },
+	kids: { min: 0, max: 12, whole: true },
+	age: { min: 16, max: 100, whole: true },
+	localPct: { min: 0, max: 6 },
+	salary: money,
+	floor: money,
+	pretaxMo: money,
+	posttaxMo: money,
+	hsaPct: percent,
+	kPct: percent,
+	iraPct: percent,
+	matchUpTo: percent,
+	matchRate: { min: 0, max: 200 },
+	plan: { flag: true },
+	federal: { min: -MAX_MONEY, max: MAX_MONEY },
+	stateAdj: { min: -MAX_MONEY, max: MAX_MONEY }
 };
 // Wrong type or unknown choice: use the fallback. Number out of range: move it to the nearest allowed value.
 function cleanValue(rule, value, fallback) {
-  if (rule.choices) return rule.choices.includes(value) ? value : fallback;
-  if (rule.flag) return typeof value === 'boolean' ? value : fallback;
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
-  const n = Math.min(rule.max, Math.max(rule.min, value));
-  return rule.whole ? Math.floor(n) : n;
+	if (rule.choices) return rule.choices.includes(value) ? value : fallback;
+	if (rule.flag) return typeof value === 'boolean' ? value : fallback;
+	if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+	const n = Math.min(rule.max, Math.max(rule.min, value));
+	return rule.whole ? Math.floor(n) : n;
 }
 // Text from a number box. Blank or unreadable text counts as zero.
 function parseNumber(text) {
-  const n = String(text).trim() === '' ? 0 : Number(text);
-  return Number.isFinite(n) ? n : 0;
+	const n = String(text).trim() === '' ? 0 : Number(text);
+	return Number.isFinite(n) ? n : 0;
 }
 // Rebuild a plan from known fields only, so nothing unexpected gets past this point.
 function cleanState(raw) {
-  const obj = v => v && typeof v === 'object' ? v : {};
-  const group = (model, value) => Object.fromEntries(Object.keys(model).map(key => [key, cleanValue(RULES[key], obj(value)[key], model[key])]));
-  const { adj, persons, ...top } = DEFAULTS, saved = obj(raw), savedAdj = obj(saved.adj), savedPersons = Array.isArray(saved.persons) ? saved.persons : [];
-  return { ...group(top, saved),
-    adj: { federal: cleanValue(RULES.federal, savedAdj.federal, 0), state: cleanValue(RULES.stateAdj, savedAdj.state, 0) },
-    persons: persons.map((p, i) => group(p, savedPersons[i])) };
+	const obj = (v) => (v && typeof v === 'object' ? v : {});
+	const group = (model, value) =>
+		Object.fromEntries(Object.keys(model).map((key) => [key, cleanValue(RULES[key], obj(value)[key], model[key])]));
+	const { adj, persons, ...top } = DEFAULTS,
+		saved = obj(raw),
+		savedAdj = obj(saved.adj),
+		savedPersons = Array.isArray(saved.persons) ? saved.persons : [];
+	return {
+		...group(top, saved),
+		adj: {
+			federal: cleanValue(RULES.federal, savedAdj.federal, 0),
+			state: cleanValue(RULES.stateAdj, savedAdj.state, 0)
+		},
+		persons: persons.map((p, i) => group(p, savedPersons[i]))
+	};
 }
+
+const PAY_PERIODS = [12, 24, 26, 52];
+function cleanStub(raw) {
+	const amount = (key) => cleanValue(money, raw[key], 0);
+	return {
+		freq: cleanValue({ choices: PAY_PERIODS }, raw.freq, 26),
+		gross: amount('gross'),
+		fed: amount('fed'),
+		state: amount('state'),
+		k: amount('k'),
+		hsa: amount('hsa'),
+		pre: amount('pre'),
+		post: amount('post')
+	};
+}
+// Returns null, or why the paystub can't be used.
+function stubProblem(stub) {
+	if (!(stub.gross > 0)) return 'no-gross';
+	if (stub.gross * stub.freq > MAX_MONEY) return 'too-large';
+	return stub.fed + stub.state + stub.k + stub.hsa + stub.pre + stub.post > stub.gross + 0.005 ? 'over-gross' : null;
+}
+
+// Changes to a plan: editing a field, filling accounts, applying a paystub. Every function returns a new plan.
 
 // Limit, current amount and pay base behind each contribution. person is 0 (you) or 1 (spouse).
 function account(r, person, key) {
-  const p = r.people[person];
-  return key === 'hsaPct' ? { limit: r.hsaLimit, amount: r.hsa, base: p.salary }
-    : key === 'kPct' ? { limit: p.kLimit, amount: p.k, base: p.salary } : { limit: p.iraLimit, amount: p.ira, base: p.iraBase };
+	const p = r.people[person];
+	return key === 'hsaPct'
+		? { limit: r.hsaLimit, amount: r.hsa, base: p.salary }
+		: key === 'kPct'
+			? { limit: p.kLimit, amount: p.k, base: p.salary }
+			: { limit: p.iraLimit, amount: p.ira, base: p.iraBase };
 }
-const accountKeys = person => person ? ['kPct', 'iraPct'] : ['kPct', 'iraPct', 'hsaPct'];
-const isFull = r => r.people.every((p, i) => accountKeys(i).every(key => { const a = account(r, i, key); return a.amount >= a.limit - .5; }));
+const accountKeys = (person) => (person ? ['kPct', 'iraPct'] : ['kPct', 'iraPct', 'hsaPct']);
+const isFull = (r) =>
+	r.people.every((p, i) =>
+		accountKeys(i).every((key) => {
+			const a = account(r, i, key);
+			return a.amount >= a.limit - 0.5;
+		})
+	);
 // Highest slider position: the limit as a percent of pay, rounded up to one decimal so the end always reaches it.
-const sliderMax = ({ limit, base }) => base > 0 ? Math.ceil(limit / base * 1000 - 1e-6) / 10 : 0;
+const sliderMax = ({ limit, base }) => (base > 0 ? Math.ceil((limit / base) * 1000 - 1e-6) / 10 : 0);
 
-const change = (s, person, key, v) => person === null ? { ...s, [key]: v } : { ...s, persons: s.persons.map((p, i) => i === person ? { ...p, [key]: v } : p) };
+const change = (s, person, key, v) =>
+	person === null
+		? { ...s, [key]: v }
+		: { ...s, persons: s.persons.map((p, i) => (i === person ? { ...p, [key]: v } : p)) };
 const NO_ADJ = { federal: 0, state: 0 };
 
 // Change one setting. person is null for settings that aren't per person.
 function setField(s, person, key, value) {
-  // Ignore an age that is still being typed.
-  if (key === 'age' && value < RULES.age.min) return s;
-  const old = person === null ? s[key] : s.persons[person][key];
-  const out = change(s, person, key, cleanValue(RULES[key], value, old));
-  if (key === 'state') out.localPct = out.state === 'MD' ? 3.2 : 0;
-  // A paystub correction only holds for the tax situation it was measured in.
-  if (['state', 'status', 'year', 'localPct'].includes(key) || (key === 'salary' && person === 1)) out.adj = NO_ADJ;
-  return out;
+	// Ignore an age that is still being typed.
+	if (key === 'age' && value < RULES.age.min) return s;
+	const old = person === null ? s[key] : s.persons[person][key];
+	const out = change(s, person, key, cleanValue(RULES[key], value, old));
+	if (key === 'state') out.localPct = out.state === 'MD' ? 3.2 : 0;
+	// A paystub correction only holds for the tax situation it was measured in.
+	if (['state', 'status', 'year', 'localPct'].includes(key) || (key === 'salary' && person === 1)) out.adj = NO_ADJ;
+	return out;
 }
 
 // 100% is always cut back to the current limit, so a maxed account stays maxed when pay, age or year changes.
 const MAXED = 100;
 // Set a contribution. kind: 'percent' or 'dollars' (typed), 'slider', or 'max'.
 function setContribution(s, person, key, kind, value = 0) {
-  const a = account(compute(s), person, key), top = a.base > 0 ? a.limit / a.base * 100 : 0;
-  const pct = kind === 'dollars' ? (a.base > 0 ? value / a.base * 100 : 0) : value;
-  // The percent box shows a rounded maximum, so typing that number back means "the maximum".
-  const atTop = kind === 'max' || pct >= { slider: sliderMax(a), percent: +top.toFixed(1), dollars: top - 1e-9 }[kind];
-  return change(s, key === 'hsaPct' ? null : person, key, a.limit > 0 && atTop ? MAXED : cleanValue(percent, pct, 0));
+	const a = account(compute(s), person, key),
+		top = a.base > 0 ? (a.limit / a.base) * 100 : 0;
+	const pct = kind === 'dollars' ? (a.base > 0 ? (value / a.base) * 100 : 0) : value;
+	// The percent box shows a rounded maximum, so typing that number back means "the maximum".
+	const atTop = kind === 'max' || pct >= { slider: sliderMax(a), percent: +top.toFixed(1), dollars: top - 1e-9 }[kind];
+	return change(
+		s,
+		key === 'hsaPct' ? null : person,
+		key,
+		a.limit > 0 && atTop ? MAXED : cleanValue(RULES[key], pct, 0)
+	);
+}
+
+// Fill accounts in priority order while annual take-home stays at or above the floor.
+function optimize(s, monthlyFloor) {
+	const out = withoutSaving(s),
+		floor = monthlyFloor * 12;
+	if (compute(out).net < floor) return { state: out, reachable: false };
+	const count = s.status === 'mfj' ? 2 : 1;
+	const fill = (get, set, target) => {
+		const from = get(),
+			to = target();
+		if (!(to > from)) return;
+		set(to);
+		if (compute(out).net >= floor) return;
+		let lo = from,
+			hi = to;
+		for (let i = 0; i < 40; i++) {
+			const mid = (lo + hi) / 2;
+			set(mid);
+			compute(out).net >= floor ? (lo = mid) : (hi = mid);
+		}
+		set(lo);
+	};
+	const each = (fn) => {
+		for (let i = 0; i < count; i++) fn(out.persons[i], i);
+	};
+	const pct = (amount, base) => (base > 0 ? (amount / base) * 100 : 0);
+	// Second pass: pre-tax 401(k) money lowers income, which can reopen Roth IRA room.
+	for (let pass = 0; pass < 2; pass++) {
+		each((p, i) =>
+			fill(
+				() => p.kPct,
+				(v) => (p.kPct = v),
+				() => (p.matchRate > 0 ? Math.min(p.matchUpTo, pct(compute(out).people[i].kLimit, p.salary)) : 0)
+			)
+		);
+		fill(
+			() => out.hsaPct,
+			(v) => (out.hsaPct = v),
+			() => pct(compute(out).hsaLimit, out.persons[0].salary)
+		);
+		each((p, i) =>
+			fill(
+				() => p.iraPct,
+				(v) => (p.iraPct = v),
+				() => {
+					const q = compute(out).people[i];
+					return pct(q.iraLimit, q.iraBase);
+				}
+			)
+		);
+		each((p, i) =>
+			fill(
+				() => p.kPct,
+				(v) => (p.kPct = v),
+				() => pct(compute(out).people[i].kLimit, p.salary)
+			)
+		);
+	}
+	return { state: out, reachable: true };
 }
 
 // Fill accounts, then mark the full ones so they stay full.
 function fillAccounts(s, monthlyFloor) {
-  const { state, reachable } = optimize(s, monthlyFloor);
-  if (!reachable) return { state: s, reachable, best: compute(state).net / 12 };
-  const r = compute(state);
-  let out = state;
-  r.people.forEach((p, i) => accountKeys(i).forEach(key => {
-    const a = account(r, i, key);
-    if (a.limit > 0 && a.amount >= a.limit - .01) out = change(out, key === 'hsaPct' ? null : i, key, MAXED);
-  }));
-  return { state: out, reachable };
+	const { state, reachable } = optimize(s, monthlyFloor);
+	if (!reachable) return { state: s, reachable, best: compute(state).net / 12 };
+	const r = compute(state);
+	let out = state;
+	r.people.forEach((p, i) =>
+		accountKeys(i).forEach((key) => {
+			const a = account(r, i, key);
+			if (a.limit > 0 && a.amount >= a.limit - 0.01) out = change(out, key === 'hsaPct' ? null : i, key, MAXED);
+		})
+	);
+	return { state: out, reachable };
 }
 
-const PAY_PERIODS = [12, 24, 26, 52];
-function cleanStub(raw) {
-  const amount = key => cleanValue(money, raw[key], 0);
-  return { freq: cleanValue({ choices: PAY_PERIODS }, raw.freq, 26), gross: amount('gross'), fed: amount('fed'), state: amount('state'),
-    k: amount('k'), hsa: amount('hsa'), pre: amount('pre'), post: amount('post') };
-}
-// Returns null, or why the paystub can't be used.
-function stubProblem(stub) {
-  if (!(stub.gross > 0)) return 'no-gross';
-  if (stub.gross * stub.freq > MAX_MONEY) return 'too-large';
-  return stub.fed + stub.state + stub.k + stub.hsa + stub.pre + stub.post > stub.gross + .005 ? 'over-gross' : null;
+// Turn one paystub into settings plus a yearly correction to the income tax estimates.
+function applyPaystub(s, stub) {
+	const n = stub.freq,
+		salary = stub.gross * n,
+		[me, spouse] = s.persons;
+	const pct = (x) => (stub.gross > 0 ? (x / stub.gross) * 100 : 0);
+	const out = {
+		...s,
+		pretaxMo: (stub.pre * n) / 12,
+		posttaxMo: (stub.post * n) / 12,
+		hsaPct: pct(stub.hsa),
+		hsaCover: stub.hsa > 0 && s.hsaCover === 'none' ? 'self' : s.hsaCover,
+		adj: { federal: 0, state: 0 },
+		persons: [{ ...me, salary, kPct: pct(stub.k), plan: me.plan || stub.k > 0 }, spouse]
+	};
+	// With two incomes one stub can't be compared to the household's tax.
+	const calibrated = !(s.status === 'mfj' && spouse.salary > 0);
+	if (calibrated) {
+		// Employers don't know about IRA deposits, so compare without them.
+		const est = compute({ ...out, persons: out.persons.map((p) => ({ ...p, iraPct: 0 })) });
+		out.adj = { federal: stub.fed * n - est.federal, state: stub.state * n - est.state };
+	}
+	return { state: cleanState(out), calibrated };
 }
 
 function mood(r) {
-  if (r.net < 0 || r.people.some(p => p.missedMatch > 1)) return 'worried';
-  return r.saved < 1 ? 'nap' : isFull(r) ? 'happy' : 'calm';
+	if (r.net < 0 || r.people.some((p) => p.missedMatch > 1)) return 'worried';
+	return r.saved < 1 ? 'nap' : isFull(r) ? 'happy' : 'calm';
 }
-</script>
 
-<script>
-const $ = id => document.getElementById(id), KEY = 'paycheck-planner-v1';
-const usd = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
-let S = cleanState(DEFAULTS), remember = false;
+// Connects the page to the plan. The only file that touches the DOM or storage.
+
+const $ = (id) => document.getElementById(id),
+	KEY = 'paycheck-planner-v1';
+const usd = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+let S = cleanState(DEFAULTS),
+	remember = false;
 try {
-  const saved = localStorage.getItem(KEY);
-  if (saved) { S = cleanState(JSON.parse(saved)); remember = true; }
+	const saved = localStorage.getItem(KEY);
+	if (saved) {
+		S = cleanState(JSON.parse(saved));
+		remember = true;
+	}
 } catch {}
 $('remember').checked = remember;
 
-document.querySelector('[data-k="year"]').innerHTML = [...RULES.year.choices].reverse().map(y => `<option value="${y}">${y}</option>`).join('');
-$('state').innerHTML = Object.entries(STATES).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join('');
-const pair = (i, key, name) => { const at = `data-p="${i}"`; return `<div class="row"><input type="range" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay"><label><input type="number" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay">%</label><label>$<input type="number" min="0" step="100" ${at} data-amt="${key}" aria-label="${name}, dollars a year">a year</label><button ${at} data-max="${key}" aria-label="${name}, contribute the maximum">Max</button></div>`; };
-$('people').innerHTML = [0, 1].map(i => `<div class="person" id="person${i}">
+document.querySelector('[data-k="year"]').innerHTML = [...RULES.year.choices]
+	.reverse()
+	.map((y) => `<option value="${y}">${y}</option>`)
+	.join('');
+$('state').innerHTML = Object.entries(STATES)
+	.map(([k, v]) => `<option value="${k}">${v.n}</option>`)
+	.join('');
+const pair = (i, key, name) => {
+	const at = `data-p="${i}"`;
+	return `<div class="row"><input type="range" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay"><label><input type="number" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay">%</label><label>$<input type="number" min="0" step="100" ${at} data-amt="${key}" aria-label="${name}, dollars a year">a year</label><button ${at} data-max="${key}" aria-label="${name}, contribute the maximum">Max</button></div>`;
+};
+$('people').innerHTML = [0, 1]
+	.map(
+		(i) => `<div class="person" id="person${i}">
   <h3 class="who" style="margin:${i ? 22 : 0}px 0 10px">${i ? 'Spouse' : 'You'}</h3>
   <div class="grid" style="margin-bottom:14px">
     <label>Yearly pay before tax, $<input type="number" min="0" step="1000" data-p="${i}" data-k="salary"></label>
@@ -597,152 +1274,321 @@ $('people').innerHTML = [0, 1].map(i => `<div class="person" id="person${i}">
   <div class="contrib">
     <div class="top"><h3>IRA</h3><select data-p="${i}" data-k="iraType" aria-label="IRA type"><option value="roth">Roth</option><option value="trad">Traditional</option></select></div>
     ${pair(i, 'iraPct', 'IRA')}<small id="iraInfo${i}"></small>
-  </div></div>`).join('');
+  </div></div>`
+	)
+	.join('');
 
 $('hsaRow').innerHTML = pair(0, 'hsaPct', 'HSA');
 
-const LOCAL = { MD: 'Every Maryland county charges about 2.25% to 3.3%.', NY: 'New York City residents pay about 3% to 3.9%. Yonkers also has a local tax.',
-  PA: 'Most Pennsylvania towns charge 1% or more, and Philadelphia about 3.7%.', OH: 'Most Ohio cities charge 1% to 3%.', IN: 'Indiana counties charge about 0.5% to 3%.',
-  KY: 'Many Kentucky cities and counties charge 1% to 2.5%.', MI: 'Detroit charges 2.4%, and some other cities about 1%.', MO: 'St. Louis and Kansas City charge 1%.',
-  AL: 'Some Alabama cities charge 0.5% to 2%.', DE: 'Wilmington charges 1.25%.', OR: 'Portland-area residents with higher incomes may owe local tax.', IA: 'Some Iowa school districts add a small surtax.' };
+const LOCAL = {
+	MD: 'Every Maryland county charges about 2.25% to 3.3%.',
+	NY: 'New York City residents pay about 3% to 3.9%. Yonkers also has a local tax.',
+	PA: 'Most Pennsylvania towns charge 1% or more, and Philadelphia about 3.7%.',
+	OH: 'Most Ohio cities charge 1% to 3%.',
+	IN: 'Indiana counties charge about 0.5% to 3%.',
+	KY: 'Many Kentucky cities and counties charge 1% to 2.5%.',
+	MI: 'Detroit charges 2.4%, and some other cities about 1%.',
+	MO: 'St. Louis and Kansas City charge 1%.',
+	AL: 'Some Alabama cities charge 0.5% to 2%.',
+	DE: 'Wilmington charges 1.25%.',
+	OR: 'Portland-area residents with higher incomes may owe local tax.',
+	IA: 'Some Iowa school districts add a small surtax.'
+};
 
-const holder = el => el.dataset.p === undefined ? S : S.persons[el.dataset.p];
+const holder = (el) => (el.dataset.p === undefined ? S : S.persons[el.dataset.p]);
 // The page's number boxes get their range from the same rules that clean the values.
-document.querySelectorAll('input[type=number][data-k]').forEach(el => { const rule = RULES[el.dataset.k]; el.min = rule.min; el.max = rule.max; });
-const setVal = (el, v) => { if (el !== document.activeElement || el.type === 'range') el.value = v; };
+document.querySelectorAll('input[type=number][data-k]').forEach((el) => {
+	const rule = RULES[el.dataset.k];
+	el.min = rule.min;
+	el.max = rule.max;
+});
+const setVal = (el, v) => {
+	if (el !== document.activeElement || el.type === 'range') el.value = v;
+};
 
 function render() {
-  const r = compute(S), Y = FED[S.year], joint = S.status === 'mfj', m = x => x / 12;
-  try { remember ? localStorage.setItem(KEY, JSON.stringify(S)) : localStorage.removeItem(KEY); } catch {}
+	const r = compute(S),
+		Y = FED[S.year],
+		joint = S.status === 'mfj',
+		m = (x) => x / 12;
+	try {
+		remember ? localStorage.setItem(KEY, JSON.stringify(S)) : localStorage.removeItem(KEY);
+	} catch {}
 
-  document.querySelectorAll('[data-k]').forEach(el => {
-    const v = holder(el)[el.dataset.k];
-    el.type === 'checkbox' ? el.checked = v : setVal(el, typeof v === 'number' ? +v.toFixed(2) : v);
-  });
-  $('person1').hidden = !joint;
-  $('person0').querySelector('.who').hidden = !joint;
-  $('localHint').textContent = LOCAL[S.state] || '';
-  $('hsaRow').hidden = S.hsaCover === 'none';
+	document.querySelectorAll('[data-k]').forEach((el) => {
+		const v = holder(el)[el.dataset.k];
+		el.type === 'checkbox' ? (el.checked = v) : setVal(el, typeof v === 'number' ? +v.toFixed(2) : v);
+	});
+	$('person1').hidden = !joint;
+	$('person0').querySelector('.who').hidden = !joint;
+	$('localHint').textContent = LOCAL[S.state] || '';
+	$('hsaRow').hidden = S.hsaCover === 'none';
 
-  const show = (i, key) => {
-    const { limit, amount, base } = account(r, i, key), at = `[data-p="${i}"]`, atMax = limit > 0 && amount >= limit - .5;
-    const cap = sliderMax({ limit, base }), pct = base > 0 ? +(amount / base * 100).toFixed(1) : 0;
-    document.querySelectorAll(`${at}[data-pct="${key}"]`).forEach(el => {
-      el.disabled = !(limit > 0);
-      if (el.type === 'range') el.max = cap;
-      setVal(el, el.type === 'range' && atMax ? cap : pct);
-    });
-    const dollars = document.querySelector(`${at}[data-amt="${key}"]`), max = document.querySelector(`${at}[data-max="${key}"]`);
-    dollars.disabled = !(limit > 0); setVal(dollars, Math.round(amount));
-    max.disabled = !(limit > 0) || atMax;
-  };
-  const amountLine = (amount, limit) => `${usd(m(amount))} a month. ` + (limit <= 0 ? 'There is no pay left to put in.' : amount >= limit - .5 ? `You're at your ${usd(limit)} maximum.` : `Your maximum is ${usd(limit)} a year.`);
-  r.people.forEach((p, i) => {
-    $('k' + i).hidden = !p.plan;
-    show(i, 'kPct');
-    show(i, 'iraPct');
-    $('kInfo' + i).textContent = amountLine(p.k, p.kLimit) + (p.match > 0 ? ` Your employer adds ${usd(p.match)} a year.` : '');
-    $('iraInfo' + i).textContent = p.rothLimit <= 0 && p.iraType === 'roth' && r.gross > 0 ? 'Your income is too high to put money directly into a Roth IRA.'
-      : amountLine(p.ira, p.iraLimit) + (p.iraLimit > 0 && p.iraType === 'roth' && p.rothLimit < Y.ira ? ' It is reduced because of your income.' : '')
-        + (joint ? ' The percentage is of household pay.' : '');
-  });
-  show(0, 'hsaPct');
-  $('hsaInfo').textContent = S.hsaCover === 'none' ? 'You need a high-deductible health plan to use an HSA. If you have one, choose your coverage.' : amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.';
+	const show = (i, key) => {
+		const { limit, amount, base } = account(r, i, key),
+			at = `[data-p="${i}"]`,
+			atMax = limit > 0 && amount >= limit - 0.5;
+		const cap = sliderMax({ limit, base }),
+			pct = base > 0 ? +((amount / base) * 100).toFixed(1) : 0;
+		document.querySelectorAll(`${at}[data-pct="${key}"]`).forEach((el) => {
+			el.disabled = !(limit > 0);
+			if (el.type === 'range') el.max = cap;
+			setVal(el, el.type === 'range' && atMax ? cap : pct);
+		});
+		const dollars = document.querySelector(`${at}[data-amt="${key}"]`),
+			max = document.querySelector(`${at}[data-max="${key}"]`);
+		dollars.disabled = !(limit > 0);
+		setVal(dollars, Math.round(amount));
+		max.disabled = !(limit > 0) || atMax;
+	};
+	const amountLine = (amount, limit) =>
+		`${usd(m(amount))} a month. ` +
+		(limit <= 0
+			? 'There is no pay left to put in.'
+			: amount >= limit - 0.5
+				? `You're at your ${usd(limit)} maximum.`
+				: `Your maximum is ${usd(limit)} a year.`);
+	r.people.forEach((p, i) => {
+		$('k' + i).hidden = !p.plan;
+		show(i, 'kPct');
+		show(i, 'iraPct');
+		$('kInfo' + i).textContent =
+			amountLine(p.k, p.kLimit) + (p.match > 0 ? ` Your employer adds ${usd(p.match)} a year.` : '');
+		$('iraInfo' + i).textContent =
+			p.rothLimit <= 0 && p.iraType === 'roth' && r.gross > 0
+				? 'Your income is too high to put money directly into a Roth IRA.'
+				: amountLine(p.ira, p.iraLimit) +
+					(p.iraLimit > 0 && p.iraType === 'roth' && p.rothLimit < Y.ira
+						? ' It is reduced because of your income.'
+						: '') +
+					(joint ? ' The percentage is of household pay.' : '');
+	});
+	show(0, 'hsaPct');
+	$('hsaInfo').textContent =
+		S.hsaCover === 'none'
+			? 'You need a high-deductible health plan to use an HSA. If you have one, choose your coverage.'
+			: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.';
 
-  $('heroLab').textContent = joint ? 'Household monthly take-home' : 'Monthly take-home';
-  $('hero').textContent = usd(m(r.net));
-  $('heroSub').textContent = `after taxes, savings and deductions, or ${usd(r.net / 26)} every two weeks`;
+	$('heroLab').textContent = joint ? 'Household monthly take-home' : 'Monthly take-home';
+	$('hero').textContent = usd(m(r.net));
+	$('heroSub').textContent = `after taxes, savings and deductions, or ${usd(r.net / 26)} every two weeks`;
 
-  const groups = [
-    ['Take-home', r.net, 'take'], ['Taxes', r.taxes, 'tax', [['Federal income tax', r.federal], ['Social Security and Medicare', r.fica], [S.localPct ? 'State and local income tax' : 'State income tax', r.state], ['State disability and leave programs', r.programs]]],
-    ['Your savings', r.saved, 'save', [['401(k)', r.k], ['IRA', r.ira], ['HSA', r.hsa]]], ['Other deductions', r.other, 'other'],
-  ];
-  const share = x => r.gross > 0 ? (x / r.gross * 100).toFixed(0) + '%' : '0%';
-  $('bar').innerHTML = groups.filter(g => g[1] > 0).map(([n, v, c]) => `<i tabindex="0" role="img" aria-label="${n}: ${usd(m(v))} a month, ${share(v)} of pay" data-tip="${n}: ${usd(m(v))} (${share(v)})" style="flex:${v} 1 0;background:var(--c-${c})"></i>`).join('');
-  const line = (n, v, cls = '', key = '') => `<tr class="${cls}"><td>${key}${n}</td><td>${usd(m(v))}</td><td>${usd(v)}</td></tr>`;
-  $('flow').innerHTML = `<tr><th scope="col"></th><th scope="col">Month</th><th scope="col">Year</th></tr>` + line('Pay before tax', r.gross, 'group')
-    + groups.slice(1).filter(g => g[1] > 0).map(([n, v, c, subs]) => line(n, v, 'group', `<span class="key" style="background:var(--c-${c})"></span>`) + (subs || []).filter(x => x[1] > 0).map(x => line(...x, 'sub')).join('')).join('')
-    + line('Take-home', r.net, 'total', '<span class="key" style="background:var(--c-take)"></span>');
+	const groups = [
+		['Take-home', r.net, 'take'],
+		[
+			'Taxes',
+			r.taxes,
+			'tax',
+			[
+				['Federal income tax', r.federal],
+				['Social Security and Medicare', r.fica],
+				[S.localPct ? 'State and local income tax' : 'State income tax', r.state],
+				['State disability and leave programs', r.programs]
+			]
+		],
+		[
+			'Your savings',
+			r.saved,
+			'save',
+			[
+				['401(k)', r.k],
+				['IRA', r.ira],
+				['HSA', r.hsa]
+			]
+		],
+		['Other deductions', r.other, 'other']
+	];
+	const share = (x) => (r.gross > 0 ? ((x / r.gross) * 100).toFixed(0) + '%' : '0%');
+	$('bar').innerHTML = groups
+		.filter((g) => g[1] > 0)
+		.map(
+			([n, v, c]) =>
+				`<i tabindex="0" role="img" aria-label="${n}: ${usd(m(v))} a month, ${share(v)} of pay" data-tip="${n}: ${usd(m(v))} (${share(v)})" style="flex:${v} 1 0;background:var(--c-${c})"></i>`
+		)
+		.join('');
+	const line = (n, v, cls = '', key = '') =>
+		`<tr class="${cls}"><td>${key}${n}</td><td>${usd(m(v))}</td><td>${usd(v)}</td></tr>`;
+	$('flow').innerHTML =
+		`<tr><th scope="col"></th><th scope="col">Month</th><th scope="col">Year</th></tr>` +
+		line('Pay before tax', r.gross, 'group') +
+		groups
+			.slice(1)
+			.filter((g) => g[1] > 0)
+			.map(
+				([n, v, c, subs]) =>
+					line(n, v, 'group', `<span class="key" style="background:var(--c-${c})"></span>`) +
+					(subs || [])
+						.filter((x) => x[1] > 0)
+						.map((x) => line(...x, 'sub'))
+						.join('')
+			)
+			.join('') +
+		line('Take-home', r.net, 'total', '<span class="key" style="background:var(--c-take)"></span>');
 
-  const feeling = mood(r);
-  const cat = $('cat');
-  if (cat.dataset.mood !== feeling || !cat.classList.contains('wave')) {
-    cat.dataset.mood = feeling;
-    cat.classList.remove('wave'); cat.getBoundingClientRect(); cat.classList.add('wave'); // restart the animation
-  }
-  $('catSay').textContent = { happy: 'Every account is full. Purrfect!', calm: 'Money is coming your way.', nap: 'The cat is napping. Save a little to wake it up.',
-    worried: r.net < 0 ? 'Uh oh, that\'s more than you earn.' : 'Psst, you\'re leaving free money on the table.' }[feeling];
+	const feeling = mood(r);
+	const cat = $('cat');
+	if (cat.dataset.mood !== feeling || !cat.classList.contains('wave')) {
+		cat.dataset.mood = feeling;
+		cat.classList.remove('wave');
+		cat.getBoundingClientRect();
+		cat.classList.add('wave'); // restart the animation
+	}
+	$('catSay').textContent = {
+		happy: 'Every account is full. Purrfect!',
+		calm: 'Money is coming your way.',
+		nap: 'The cat is napping. Save a little to wake it up.',
+		worried: r.net < 0 ? "Uh oh, that's more than you earn." : "Psst, you're leaving free money on the table."
+	}[feeling];
 
-  const alerts = [], note = (cls, t) => alerts.push(`<div class="note ${cls}">${t}</div>`);
-  if (r.net < 0) note('warn', 'Your contributions and deductions are more than your pay after tax. Lower a percentage to get back above zero.');
-  r.people.forEach((p, i) => { if (p.missedMatch > 1) note('warn', `${i ? 'Your spouse is' : 'You are'} missing ${usd(p.missedMatch)} a year of employer match. Contribute at least ${+p.matchUpTo.toFixed(1)}% to the 401(k) to get all of it.`); });
-  const cost = compute(withoutSaving(S)).net - r.net;
-  if (r.saved > 0) note('good', `You save ${usd(m(r.saved))} a month${r.match > 0 ? ` and your employer adds ${usd(m(r.match))}` : ''}. Because of tax breaks, it lowers your take-home by ${usd(m(cost))}.`);
-  if (S.adj.federal || S.adj.state) note('', `Income taxes are adjusted to match your paystub. <button class="link" id="clearAdj">Remove adjustment</button>`);
-  // Leave unchanged alerts alone: replacing a button mid-click would swallow the click.
-  if ($('alerts').innerHTML !== alerts.join('')) $('alerts').innerHTML = alerts.join('');
+	const alerts = [],
+		note = (cls, t) => alerts.push(`<div class="note ${cls}">${t}</div>`);
+	if (r.net < 0)
+		note(
+			'warn',
+			'Your contributions and deductions are more than your pay after tax. Lower a percentage to get back above zero.'
+		);
+	r.people.forEach((p, i) => {
+		if (p.missedMatch > 1)
+			note(
+				'warn',
+				`${i ? 'Your spouse is' : 'You are'} missing ${usd(p.missedMatch)} a year of employer match. Contribute at least ${+p.matchUpTo.toFixed(1)}% to the 401(k) to get all of it.`
+			);
+	});
+	const cost = compute(withoutSaving(S)).net - r.net;
+	if (r.saved > 0)
+		note(
+			'good',
+			`You save ${usd(m(r.saved))} a month${r.match > 0 ? ` and your employer adds ${usd(m(r.match))}` : ''}. Because of tax breaks, it lowers your take-home by ${usd(m(cost))}.`
+		);
+	if (S.adj.federal || S.adj.state)
+		note(
+			'',
+			`Income taxes are adjusted to match your paystub. <button class="link" id="clearAdj">Remove adjustment</button>`
+		);
+	// Leave unchanged alerts alone: replacing a button mid-click would swallow the click.
+	if ($('alerts').innerHTML !== alerts.join('')) $('alerts').innerHTML = alerts.join('');
 
-  $('limTitle').textContent = `Your ${S.year} limits`;
-  const rows = [];
-  r.people.forEach((p, i) => {
-    const who = joint ? (i ? 'Spouse ' : 'Your ') : '';
-    if (p.plan) rows.push([who + '401(k)', p.kLimit, p.k]);
-    rows.push([`${who}${p.iraType === 'roth' ? 'Roth' : 'Traditional'} IRA`, p.iraLimit, p.ira]);
-  });
-  if (r.hsaLimit) rows.push(['HSA', r.hsaLimit, r.hsa]);
-  $('limits').innerHTML = `<tr><th scope="col">Account</th><th scope="col">Limit</th><th scope="col">You're at</th><th scope="col">Left</th></tr>` + rows.map(([n, l, a]) => `<tr><td>${n}</td><td>${usd(l)}</td><td>${usd(a)}</td><td>${usd(pos(l - a))}</td></tr>`).join('');
-  const notes = [], [lo, hi] = Y.roth[S.status];
-  notes.push(`Roth IRA: the limit shrinks once income passes ${usd(lo)} and reaches zero at ${usd(hi)}. Your income for this test is ${usd(r.magi)}.`);
-  if (r.people.some(p => p.iraType === 'roth' && p.rothLimit < Y.ira)) notes.push('Pre-tax 401(k) and HSA money lowers that income, so raising them can reopen Roth IRA room. A "backdoor" Roth is another route worth asking a tax professional about.');
-  r.people.forEach(p => {
-    if (p.iraType === 'trad' && p.ira > p.iraDeduct + 1) notes.push(`Traditional IRA: only ${usd(p.iraDeduct)} of ${usd(p.ira)} is tax-deductible at your income, because of a retirement plan at work.`);
-    if (p.forcedRoth > 0 && p.kType === 'trad') notes.push(`${usd(p.forcedRoth)} of the 401(k) is catch-up money that must go in as Roth, because pay is over ${usd(Y.rothCatchupWage)}.`);
-  });
-  $('limNotes').innerHTML = notes.map(t => `<small style="margin-top:10px">${t}</small>`).join('');
+	$('limTitle').textContent = `Your ${S.year} limits`;
+	const rows = [];
+	r.people.forEach((p, i) => {
+		const who = joint ? (i ? 'Spouse ' : 'Your ') : '';
+		if (p.plan) rows.push([who + '401(k)', p.kLimit, p.k]);
+		rows.push([`${who}${p.iraType === 'roth' ? 'Roth' : 'Traditional'} IRA`, p.iraLimit, p.ira]);
+	});
+	if (r.hsaLimit) rows.push(['HSA', r.hsaLimit, r.hsa]);
+	$('limits').innerHTML =
+		`<tr><th scope="col">Account</th><th scope="col">Limit</th><th scope="col">You're at</th><th scope="col">Left</th></tr>` +
+		rows
+			.map(([n, l, a]) => `<tr><td>${n}</td><td>${usd(l)}</td><td>${usd(a)}</td><td>${usd(pos(l - a))}</td></tr>`)
+			.join('');
+	const notes = [],
+		[lo, hi] = Y.roth[S.status];
+	notes.push(
+		`Roth IRA: the limit shrinks once income passes ${usd(lo)} and reaches zero at ${usd(hi)}. Your income for this test is ${usd(r.magi)}.`
+	);
+	if (r.people.some((p) => p.iraType === 'roth' && p.rothLimit < Y.ira))
+		notes.push(
+			'Pre-tax 401(k) and HSA money lowers that income, so raising them can reopen Roth IRA room. A "backdoor" Roth is another route worth asking a tax professional about.'
+		);
+	r.people.forEach((p) => {
+		if (p.iraType === 'trad' && p.ira > p.iraDeduct + 1)
+			notes.push(
+				`Traditional IRA: only ${usd(p.iraDeduct)} of ${usd(p.ira)} is tax-deductible at your income, because of a retirement plan at work.`
+			);
+		if (p.forcedRoth > 0 && p.kType === 'trad')
+			notes.push(
+				`${usd(p.forcedRoth)} of the 401(k) is catch-up money that must go in as Roth, because pay is over ${usd(Y.rothCatchupWage)}.`
+			);
+	});
+	$('limNotes').innerHTML = notes.map((t) => `<small style="margin-top:10px">${t}</small>`).join('');
 }
 
-const clearMsg = (...ids) => ids.forEach(id => $(id).textContent = '');
-const update = next => { S = next; clearMsg('fitMsg'); render(); };
+const clearMsg = (...ids) => ids.forEach((id) => ($(id).textContent = ''));
+const update = (next) => {
+	S = next;
+	clearMsg('fitMsg');
+	render();
+};
 
-document.addEventListener('input', e => {
-  const el = e.target, { k: key, pct, amt } = el.dataset, person = el.dataset.p === undefined ? null : +el.dataset.p;
-  if (pct || amt) return update(setContribution(S, person, pct || amt, amt ? 'dollars' : el.type === 'range' ? 'slider' : 'percent', parseNumber(el.value)));
-  if (!key) return;
-  const value = el.type === 'checkbox' ? el.checked : el.type === 'number' || key === 'year' ? parseNumber(el.value) : el.value;
-  const hadAdj = S.adj.federal || S.adj.state;
-  update(setField(S, person, key, value));
-  if (hadAdj && !(S.adj.federal || S.adj.state)) clearMsg('stubMsg');
+document.addEventListener('input', (e) => {
+	const el = e.target,
+		{ k: key, pct, amt } = el.dataset,
+		person = el.dataset.p === undefined ? null : +el.dataset.p;
+	if (pct || amt)
+		return update(
+			setContribution(
+				S,
+				person,
+				pct || amt,
+				amt ? 'dollars' : el.type === 'range' ? 'slider' : 'percent',
+				parseNumber(el.value)
+			)
+		);
+	if (!key) return;
+	const value =
+		el.type === 'checkbox' ? el.checked : el.type === 'number' || key === 'year' ? parseNumber(el.value) : el.value;
+	const hadAdj = S.adj.federal || S.adj.state;
+	update(setField(S, person, key, value));
+	if (hadAdj && !(S.adj.federal || S.adj.state)) clearMsg('stubMsg');
 });
 document.addEventListener('focusout', () => setTimeout(render));
-document.addEventListener('click', e => {
-  const { max, p } = e.target.dataset;
-  if (max) update(setContribution(S, +p, max, 'max'));
-  if (e.target.id === 'clearAdj') update({ ...S, adj: NO_ADJ });
+document.addEventListener('click', (e) => {
+	const { max, p } = e.target.dataset;
+	if (max) update(setContribution(S, +p, max, 'max'));
+	if (e.target.id === 'clearAdj') update({ ...S, adj: NO_ADJ });
 });
 
-const msg = (id, cls, t) => $(id).innerHTML = `<div class="note ${cls}">${t}</div>`;
+const msg = (id, cls, t) => ($(id).innerHTML = `<div class="note ${cls}">${t}</div>`);
 function fit(floor) {
-  const { state, reachable, best } = fillAccounts(S, floor);
-  if (!reachable) return msg('fitMsg', 'warn', `Even with no savings, take-home is ${usd(best)} a month. Enter a lower amount.`);
-  update(state);
-  const r = compute(S);
-  msg('fitMsg', 'good', `${isFull(r) ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`);
+	const { state, reachable, best } = fillAccounts(S, floor);
+	if (!reachable)
+		return msg('fitMsg', 'warn', `Even with no savings, take-home is ${usd(best)} a month. Enter a lower amount.`);
+	update(state);
+	const r = compute(S);
+	msg(
+		'fitMsg',
+		'good',
+		`${isFull(r) ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`
+	);
 }
 $('fit').onclick = () => fit(S.floor);
 $('max').onclick = () => fit(0);
-const STUB_PROBLEMS = { 'no-gross': 'Enter your gross pay first.', 'too-large': 'That gross pay is too large. Check the amount.',
-  'over-gross': 'These deductions add up to more than gross pay. Check that you used the "current" column, not year-to-date.' };
-$('applyStub').onclick = () => {
-  const stub = cleanStub(Object.fromEntries(['freq', 'gross', 'fed', 'state', 'k', 'hsa', 'pre', 'post'].map(key => [key, parseNumber($('s-' + key).value)])));
-  const problem = stubProblem(stub);
-  if (problem) return msg('stubMsg', 'warn', STUB_PROBLEMS[problem]);
-  const { state, calibrated } = applyPaystub(S, stub);
-  update(state);
-  msg('stubMsg', 'good', calibrated ? 'Done. Your pay, deductions and income taxes now follow your paystub.' : 'Done. Your pay and deductions now follow your paystub. Income tax is still an estimate, because one paystub can\'t show tax for two incomes.');
+const STUB_PROBLEMS = {
+	'no-gross': 'Enter your gross pay first.',
+	'too-large': 'That gross pay is too large. Check the amount.',
+	'over-gross':
+		'These deductions add up to more than gross pay. Check that you used the "current" column, not year-to-date.'
 };
-$('remember').onchange = e => { remember = e.target.checked; render(); };
-$('reset').onclick = () => { remember = $('remember').checked = false; document.querySelectorAll('#stub input').forEach(i => i.value = ''); clearMsg('stubMsg'); update(cleanState(DEFAULTS)); };
+$('applyStub').onclick = () => {
+	const stub = cleanStub(
+		Object.fromEntries(
+			['freq', 'gross', 'fed', 'state', 'k', 'hsa', 'pre', 'post'].map((key) => [key, parseNumber($('s-' + key).value)])
+		)
+	);
+	const problem = stubProblem(stub);
+	if (problem) return msg('stubMsg', 'warn', STUB_PROBLEMS[problem]);
+	const { state, calibrated } = applyPaystub(S, stub);
+	update(state);
+	msg(
+		'stubMsg',
+		'good',
+		calibrated
+			? 'Done. Your pay, deductions and income taxes now follow your paystub.'
+			: "Done. Your pay and deductions now follow your paystub. Income tax is still an estimate, because one paystub can't show tax for two incomes."
+	);
+};
+$('remember').onchange = (e) => {
+	remember = e.target.checked;
+	render();
+};
+$('reset').onclick = () => {
+	remember = $('remember').checked = false;
+	document.querySelectorAll('#stub input').forEach((i) => (i.value = ''));
+	clearMsg('stubMsg');
+	update(cleanState(DEFAULTS));
+};
 render();
+})();
 </script>
-</body>
+	</body>
 </html>

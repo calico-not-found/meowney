@@ -1,0 +1,372 @@
+// Connects the page to the plan. The only file that touches the DOM or storage.
+import { FED, STATES } from './tax-data.js';
+import { compute, pos, withoutSaving } from './calculate.js';
+import { DEFAULTS, RULES, cleanState, cleanStub, parseNumber, stubProblem } from './inputs.js';
+import {
+	NO_ADJ,
+	account,
+	applyPaystub,
+	fillAccounts,
+	isFull,
+	mood,
+	setContribution,
+	setField,
+	sliderMax
+} from './plan.js';
+
+const $ = (id) => document.getElementById(id),
+	KEY = 'paycheck-planner-v1';
+const usd = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+let S = cleanState(DEFAULTS),
+	remember = false;
+try {
+	const saved = localStorage.getItem(KEY);
+	if (saved) {
+		S = cleanState(JSON.parse(saved));
+		remember = true;
+	}
+} catch {}
+$('remember').checked = remember;
+
+document.querySelector('[data-k="year"]').innerHTML = [...RULES.year.choices]
+	.reverse()
+	.map((y) => `<option value="${y}">${y}</option>`)
+	.join('');
+$('state').innerHTML = Object.entries(STATES)
+	.map(([k, v]) => `<option value="${k}">${v.n}</option>`)
+	.join('');
+const pair = (i, key, name) => {
+	const at = `data-p="${i}"`;
+	return `<div class="row"><input type="range" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay"><label><input type="number" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay">%</label><label>$<input type="number" min="0" step="100" ${at} data-amt="${key}" aria-label="${name}, dollars a year">a year</label><button ${at} data-max="${key}" aria-label="${name}, contribute the maximum">Max</button></div>`;
+};
+$('people').innerHTML = [0, 1]
+	.map(
+		(i) => `<div class="person" id="person${i}">
+  <h3 class="who" style="margin:${i ? 22 : 0}px 0 10px">${i ? 'Spouse' : 'You'}</h3>
+  <div class="grid" style="margin-bottom:14px">
+    <label>Yearly pay before tax, $<input type="number" min="0" step="1000" data-p="${i}" data-k="salary"></label>
+    <label>Age at end of year<input type="number" min="16" max="100" data-p="${i}" data-k="age"></label>
+  </div>
+  <div class="contrib">
+    <div class="top"><h3>401(k)</h3><select data-p="${i}" data-k="kType" aria-label="401(k) type"><option value="trad">Traditional (pre-tax)</option><option value="roth">Roth (after tax)</option></select></div>
+    <label class="check" style="margin:6px 0"><input type="checkbox" data-p="${i}" data-k="plan">I have a 401(k) or 403(b) at work</label>
+    <div id="k${i}">${pair(i, 'kPct', '401(k)')}<small id="kInfo${i}"></small>
+    <div class="grid match" style="margin-top:10px"><label>Employer matches, %<input type="number" min="0" max="200" step="5" data-p="${i}" data-k="matchRate"></label><label>…on up to this % of pay<input type="number" min="0" max="100" step="0.5" data-p="${i}" data-k="matchUpTo"></label></div></div>
+  </div>
+  <div class="contrib">
+    <div class="top"><h3>IRA</h3><select data-p="${i}" data-k="iraType" aria-label="IRA type"><option value="roth">Roth</option><option value="trad">Traditional</option></select></div>
+    ${pair(i, 'iraPct', 'IRA')}<small id="iraInfo${i}"></small>
+  </div></div>`
+	)
+	.join('');
+
+$('hsaRow').innerHTML = pair(0, 'hsaPct', 'HSA');
+
+const LOCAL = {
+	MD: 'Every Maryland county charges about 2.25% to 3.3%.',
+	NY: 'New York City residents pay about 3% to 3.9%. Yonkers also has a local tax.',
+	PA: 'Most Pennsylvania towns charge 1% or more, and Philadelphia about 3.7%.',
+	OH: 'Most Ohio cities charge 1% to 3%.',
+	IN: 'Indiana counties charge about 0.5% to 3%.',
+	KY: 'Many Kentucky cities and counties charge 1% to 2.5%.',
+	MI: 'Detroit charges 2.4%, and some other cities about 1%.',
+	MO: 'St. Louis and Kansas City charge 1%.',
+	AL: 'Some Alabama cities charge 0.5% to 2%.',
+	DE: 'Wilmington charges 1.25%.',
+	OR: 'Portland-area residents with higher incomes may owe local tax.',
+	IA: 'Some Iowa school districts add a small surtax.'
+};
+
+const holder = (el) => (el.dataset.p === undefined ? S : S.persons[el.dataset.p]);
+// The page's number boxes get their range from the same rules that clean the values.
+document.querySelectorAll('input[type=number][data-k]').forEach((el) => {
+	const rule = RULES[el.dataset.k];
+	el.min = rule.min;
+	el.max = rule.max;
+});
+const setVal = (el, v) => {
+	if (el !== document.activeElement || el.type === 'range') el.value = v;
+};
+
+function render() {
+	const r = compute(S),
+		Y = FED[S.year],
+		joint = S.status === 'mfj',
+		m = (x) => x / 12;
+	try {
+		remember ? localStorage.setItem(KEY, JSON.stringify(S)) : localStorage.removeItem(KEY);
+	} catch {}
+
+	document.querySelectorAll('[data-k]').forEach((el) => {
+		const v = holder(el)[el.dataset.k];
+		el.type === 'checkbox' ? (el.checked = v) : setVal(el, typeof v === 'number' ? +v.toFixed(2) : v);
+	});
+	$('person1').hidden = !joint;
+	$('person0').querySelector('.who').hidden = !joint;
+	$('localHint').textContent = LOCAL[S.state] || '';
+	$('hsaRow').hidden = S.hsaCover === 'none';
+
+	const show = (i, key) => {
+		const { limit, amount, base } = account(r, i, key),
+			at = `[data-p="${i}"]`,
+			atMax = limit > 0 && amount >= limit - 0.5;
+		const cap = sliderMax({ limit, base }),
+			pct = base > 0 ? +((amount / base) * 100).toFixed(1) : 0;
+		document.querySelectorAll(`${at}[data-pct="${key}"]`).forEach((el) => {
+			el.disabled = !(limit > 0);
+			if (el.type === 'range') el.max = cap;
+			setVal(el, el.type === 'range' && atMax ? cap : pct);
+		});
+		const dollars = document.querySelector(`${at}[data-amt="${key}"]`),
+			max = document.querySelector(`${at}[data-max="${key}"]`);
+		dollars.disabled = !(limit > 0);
+		setVal(dollars, Math.round(amount));
+		max.disabled = !(limit > 0) || atMax;
+	};
+	const amountLine = (amount, limit) =>
+		`${usd(m(amount))} a month. ` +
+		(limit <= 0
+			? 'There is no pay left to put in.'
+			: amount >= limit - 0.5
+				? `You're at your ${usd(limit)} maximum.`
+				: `Your maximum is ${usd(limit)} a year.`);
+	r.people.forEach((p, i) => {
+		$('k' + i).hidden = !p.plan;
+		show(i, 'kPct');
+		show(i, 'iraPct');
+		$('kInfo' + i).textContent =
+			amountLine(p.k, p.kLimit) + (p.match > 0 ? ` Your employer adds ${usd(p.match)} a year.` : '');
+		$('iraInfo' + i).textContent =
+			p.rothLimit <= 0 && p.iraType === 'roth' && r.gross > 0
+				? 'Your income is too high to put money directly into a Roth IRA.'
+				: amountLine(p.ira, p.iraLimit) +
+					(p.iraLimit > 0 && p.iraType === 'roth' && p.rothLimit < Y.ira
+						? ' It is reduced because of your income.'
+						: '') +
+					(joint ? ' The percentage is of household pay.' : '');
+	});
+	show(0, 'hsaPct');
+	$('hsaInfo').textContent =
+		S.hsaCover === 'none'
+			? 'You need a high-deductible health plan to use an HSA. If you have one, choose your coverage.'
+			: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.';
+
+	$('heroLab').textContent = joint ? 'Household monthly take-home' : 'Monthly take-home';
+	$('hero').textContent = usd(m(r.net));
+	$('heroSub').textContent = `after taxes, savings and deductions, or ${usd(r.net / 26)} every two weeks`;
+
+	const groups = [
+		['Take-home', r.net, 'take'],
+		[
+			'Taxes',
+			r.taxes,
+			'tax',
+			[
+				['Federal income tax', r.federal],
+				['Social Security and Medicare', r.fica],
+				[S.localPct ? 'State and local income tax' : 'State income tax', r.state],
+				['State disability and leave programs', r.programs]
+			]
+		],
+		[
+			'Your savings',
+			r.saved,
+			'save',
+			[
+				['401(k)', r.k],
+				['IRA', r.ira],
+				['HSA', r.hsa]
+			]
+		],
+		['Other deductions', r.other, 'other']
+	];
+	const share = (x) => (r.gross > 0 ? ((x / r.gross) * 100).toFixed(0) + '%' : '0%');
+	$('bar').innerHTML = groups
+		.filter((g) => g[1] > 0)
+		.map(
+			([n, v, c]) =>
+				`<i tabindex="0" role="img" aria-label="${n}: ${usd(m(v))} a month, ${share(v)} of pay" data-tip="${n}: ${usd(m(v))} (${share(v)})" style="flex:${v} 1 0;background:var(--c-${c})"></i>`
+		)
+		.join('');
+	const line = (n, v, cls = '', key = '') =>
+		`<tr class="${cls}"><td>${key}${n}</td><td>${usd(m(v))}</td><td>${usd(v)}</td></tr>`;
+	$('flow').innerHTML =
+		`<tr><th scope="col"></th><th scope="col">Month</th><th scope="col">Year</th></tr>` +
+		line('Pay before tax', r.gross, 'group') +
+		groups
+			.slice(1)
+			.filter((g) => g[1] > 0)
+			.map(
+				([n, v, c, subs]) =>
+					line(n, v, 'group', `<span class="key" style="background:var(--c-${c})"></span>`) +
+					(subs || [])
+						.filter((x) => x[1] > 0)
+						.map((x) => line(...x, 'sub'))
+						.join('')
+			)
+			.join('') +
+		line('Take-home', r.net, 'total', '<span class="key" style="background:var(--c-take)"></span>');
+
+	const feeling = mood(r);
+	const cat = $('cat');
+	if (cat.dataset.mood !== feeling || !cat.classList.contains('wave')) {
+		cat.dataset.mood = feeling;
+		cat.classList.remove('wave');
+		cat.getBoundingClientRect();
+		cat.classList.add('wave'); // restart the animation
+	}
+	$('catSay').textContent = {
+		happy: 'Every account is full. Purrfect!',
+		calm: 'Money is coming your way.',
+		nap: 'The cat is napping. Save a little to wake it up.',
+		worried: r.net < 0 ? "Uh oh, that's more than you earn." : "Psst, you're leaving free money on the table."
+	}[feeling];
+
+	const alerts = [],
+		note = (cls, t) => alerts.push(`<div class="note ${cls}">${t}</div>`);
+	if (r.net < 0)
+		note(
+			'warn',
+			'Your contributions and deductions are more than your pay after tax. Lower a percentage to get back above zero.'
+		);
+	r.people.forEach((p, i) => {
+		if (p.missedMatch > 1)
+			note(
+				'warn',
+				`${i ? 'Your spouse is' : 'You are'} missing ${usd(p.missedMatch)} a year of employer match. Contribute at least ${+p.matchUpTo.toFixed(1)}% to the 401(k) to get all of it.`
+			);
+	});
+	const cost = compute(withoutSaving(S)).net - r.net;
+	if (r.saved > 0)
+		note(
+			'good',
+			`You save ${usd(m(r.saved))} a month${r.match > 0 ? ` and your employer adds ${usd(m(r.match))}` : ''}. Because of tax breaks, it lowers your take-home by ${usd(m(cost))}.`
+		);
+	if (S.adj.federal || S.adj.state)
+		note(
+			'',
+			`Income taxes are adjusted to match your paystub. <button class="link" id="clearAdj">Remove adjustment</button>`
+		);
+	// Leave unchanged alerts alone: replacing a button mid-click would swallow the click.
+	if ($('alerts').innerHTML !== alerts.join('')) $('alerts').innerHTML = alerts.join('');
+
+	$('limTitle').textContent = `Your ${S.year} limits`;
+	const rows = [];
+	r.people.forEach((p, i) => {
+		const who = joint ? (i ? 'Spouse ' : 'Your ') : '';
+		if (p.plan) rows.push([who + '401(k)', p.kLimit, p.k]);
+		rows.push([`${who}${p.iraType === 'roth' ? 'Roth' : 'Traditional'} IRA`, p.iraLimit, p.ira]);
+	});
+	if (r.hsaLimit) rows.push(['HSA', r.hsaLimit, r.hsa]);
+	$('limits').innerHTML =
+		`<tr><th scope="col">Account</th><th scope="col">Limit</th><th scope="col">You're at</th><th scope="col">Left</th></tr>` +
+		rows
+			.map(([n, l, a]) => `<tr><td>${n}</td><td>${usd(l)}</td><td>${usd(a)}</td><td>${usd(pos(l - a))}</td></tr>`)
+			.join('');
+	const notes = [],
+		[lo, hi] = Y.roth[S.status];
+	notes.push(
+		`Roth IRA: the limit shrinks once income passes ${usd(lo)} and reaches zero at ${usd(hi)}. Your income for this test is ${usd(r.magi)}.`
+	);
+	if (r.people.some((p) => p.iraType === 'roth' && p.rothLimit < Y.ira))
+		notes.push(
+			'Pre-tax 401(k) and HSA money lowers that income, so raising them can reopen Roth IRA room. A "backdoor" Roth is another route worth asking a tax professional about.'
+		);
+	r.people.forEach((p) => {
+		if (p.iraType === 'trad' && p.ira > p.iraDeduct + 1)
+			notes.push(
+				`Traditional IRA: only ${usd(p.iraDeduct)} of ${usd(p.ira)} is tax-deductible at your income, because of a retirement plan at work.`
+			);
+		if (p.forcedRoth > 0 && p.kType === 'trad')
+			notes.push(
+				`${usd(p.forcedRoth)} of the 401(k) is catch-up money that must go in as Roth, because pay is over ${usd(Y.rothCatchupWage)}.`
+			);
+	});
+	$('limNotes').innerHTML = notes.map((t) => `<small style="margin-top:10px">${t}</small>`).join('');
+}
+
+const clearMsg = (...ids) => ids.forEach((id) => ($(id).textContent = ''));
+const update = (next) => {
+	S = next;
+	clearMsg('fitMsg');
+	render();
+};
+
+document.addEventListener('input', (e) => {
+	const el = e.target,
+		{ k: key, pct, amt } = el.dataset,
+		person = el.dataset.p === undefined ? null : +el.dataset.p;
+	if (pct || amt)
+		return update(
+			setContribution(
+				S,
+				person,
+				pct || amt,
+				amt ? 'dollars' : el.type === 'range' ? 'slider' : 'percent',
+				parseNumber(el.value)
+			)
+		);
+	if (!key) return;
+	const value =
+		el.type === 'checkbox' ? el.checked : el.type === 'number' || key === 'year' ? parseNumber(el.value) : el.value;
+	const hadAdj = S.adj.federal || S.adj.state;
+	update(setField(S, person, key, value));
+	if (hadAdj && !(S.adj.federal || S.adj.state)) clearMsg('stubMsg');
+});
+document.addEventListener('focusout', () => setTimeout(render));
+document.addEventListener('click', (e) => {
+	const { max, p } = e.target.dataset;
+	if (max) update(setContribution(S, +p, max, 'max'));
+	if (e.target.id === 'clearAdj') update({ ...S, adj: NO_ADJ });
+});
+
+const msg = (id, cls, t) => ($(id).innerHTML = `<div class="note ${cls}">${t}</div>`);
+function fit(floor) {
+	const { state, reachable, best } = fillAccounts(S, floor);
+	if (!reachable)
+		return msg('fitMsg', 'warn', `Even with no savings, take-home is ${usd(best)} a month. Enter a lower amount.`);
+	update(state);
+	const r = compute(S);
+	msg(
+		'fitMsg',
+		'good',
+		`${isFull(r) ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`
+	);
+}
+$('fit').onclick = () => fit(S.floor);
+$('max').onclick = () => fit(0);
+const STUB_PROBLEMS = {
+	'no-gross': 'Enter your gross pay first.',
+	'too-large': 'That gross pay is too large. Check the amount.',
+	'over-gross':
+		'These deductions add up to more than gross pay. Check that you used the "current" column, not year-to-date.'
+};
+$('applyStub').onclick = () => {
+	const stub = cleanStub(
+		Object.fromEntries(
+			['freq', 'gross', 'fed', 'state', 'k', 'hsa', 'pre', 'post'].map((key) => [key, parseNumber($('s-' + key).value)])
+		)
+	);
+	const problem = stubProblem(stub);
+	if (problem) return msg('stubMsg', 'warn', STUB_PROBLEMS[problem]);
+	const { state, calibrated } = applyPaystub(S, stub);
+	update(state);
+	msg(
+		'stubMsg',
+		'good',
+		calibrated
+			? 'Done. Your pay, deductions and income taxes now follow your paystub.'
+			: "Done. Your pay and deductions now follow your paystub. Income tax is still an estimate, because one paystub can't show tax for two incomes."
+	);
+};
+$('remember').onchange = (e) => {
+	remember = e.target.checked;
+	render();
+};
+$('reset').onclick = () => {
+	remember = $('remember').checked = false;
+	document.querySelectorAll('#stub input').forEach((i) => (i.value = ''));
+	clearMsg('stubMsg');
+	update(cleanState(DEFAULTS));
+};
+render();

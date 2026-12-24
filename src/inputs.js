@@ -1,0 +1,110 @@
+// The default plan, and the rules every input must obey.
+import { FED, STATES } from './tax-data.js';
+
+export const DEFAULTS = {
+	year: 2027,
+	status: 'single',
+	state: 'CA',
+	kids: 0,
+	localPct: 0,
+	floor: 3500,
+	hsaCover: 'none',
+	hsaPct: 0,
+	pretaxMo: 150,
+	posttaxMo: 0,
+	adj: { federal: 0, state: 0 },
+	persons: [
+		{
+			salary: 85000,
+			age: 30,
+			plan: true,
+			kPct: 10,
+			kType: 'trad',
+			matchRate: 50,
+			matchUpTo: 6,
+			iraPct: 5,
+			iraType: 'roth'
+		},
+		{ salary: 0, age: 30, plan: false, kPct: 0, kType: 'trad', matchRate: 0, matchUpTo: 0, iraPct: 0, iraType: 'roth' }
+	]
+};
+
+// The only rules for what a setting may hold. Typed fields, paystubs and saved data all pass through them.
+export const MAX_MONEY = 1e8;
+const money = { min: 0, max: MAX_MONEY },
+	percent = { min: 0, max: 100 };
+export const RULES = {
+	year: { choices: Object.keys(FED).map(Number) },
+	status: { choices: ['single', 'mfj', 'mfs', 'hoh'] },
+	state: { choices: Object.keys(STATES) },
+	hsaCover: { choices: ['none', 'self', 'family'] },
+	kType: { choices: ['trad', 'roth'] },
+	iraType: { choices: ['trad', 'roth'] },
+	kids: { min: 0, max: 12, whole: true },
+	age: { min: 16, max: 100, whole: true },
+	localPct: { min: 0, max: 6 },
+	salary: money,
+	floor: money,
+	pretaxMo: money,
+	posttaxMo: money,
+	hsaPct: percent,
+	kPct: percent,
+	iraPct: percent,
+	matchUpTo: percent,
+	matchRate: { min: 0, max: 200 },
+	plan: { flag: true },
+	federal: { min: -MAX_MONEY, max: MAX_MONEY },
+	stateAdj: { min: -MAX_MONEY, max: MAX_MONEY }
+};
+// Wrong type or unknown choice: use the fallback. Number out of range: move it to the nearest allowed value.
+export function cleanValue(rule, value, fallback) {
+	if (rule.choices) return rule.choices.includes(value) ? value : fallback;
+	if (rule.flag) return typeof value === 'boolean' ? value : fallback;
+	if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+	const n = Math.min(rule.max, Math.max(rule.min, value));
+	return rule.whole ? Math.floor(n) : n;
+}
+// Text from a number box. Blank or unreadable text counts as zero.
+export function parseNumber(text) {
+	const n = String(text).trim() === '' ? 0 : Number(text);
+	return Number.isFinite(n) ? n : 0;
+}
+// Rebuild a plan from known fields only, so nothing unexpected gets past this point.
+export function cleanState(raw) {
+	const obj = (v) => (v && typeof v === 'object' ? v : {});
+	const group = (model, value) =>
+		Object.fromEntries(Object.keys(model).map((key) => [key, cleanValue(RULES[key], obj(value)[key], model[key])]));
+	const { adj, persons, ...top } = DEFAULTS,
+		saved = obj(raw),
+		savedAdj = obj(saved.adj),
+		savedPersons = Array.isArray(saved.persons) ? saved.persons : [];
+	return {
+		...group(top, saved),
+		adj: {
+			federal: cleanValue(RULES.federal, savedAdj.federal, 0),
+			state: cleanValue(RULES.stateAdj, savedAdj.state, 0)
+		},
+		persons: persons.map((p, i) => group(p, savedPersons[i]))
+	};
+}
+
+const PAY_PERIODS = [12, 24, 26, 52];
+export function cleanStub(raw) {
+	const amount = (key) => cleanValue(money, raw[key], 0);
+	return {
+		freq: cleanValue({ choices: PAY_PERIODS }, raw.freq, 26),
+		gross: amount('gross'),
+		fed: amount('fed'),
+		state: amount('state'),
+		k: amount('k'),
+		hsa: amount('hsa'),
+		pre: amount('pre'),
+		post: amount('post')
+	};
+}
+// Returns null, or why the paystub can't be used.
+export function stubProblem(stub) {
+	if (!(stub.gross > 0)) return 'no-gross';
+	if (stub.gross * stub.freq > MAX_MONEY) return 'too-large';
+	return stub.fed + stub.state + stub.k + stub.hsa + stub.pre + stub.post > stub.gross + 0.005 ? 'over-gross' : null;
+}
