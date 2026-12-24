@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scriptHashes } from './update-csp.mjs';
+import { scriptHashes } from '../tools/update-csp.mjs';
 
 const html = readFileSync(new URL('../meowney.html', import.meta.url), 'utf8');
 const src = html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
@@ -99,7 +99,7 @@ test('saved data is rebuilt from known fields only', () => {
   assert.deepEqual(E.cleanState(good), good);
 });
 
-test('security policy allows only the scripts in the file (run "node test/update-csp.mjs" after edits)', () => {
+test('security policy allows only the scripts in the file (run "node tools/update-csp.mjs" after edits)', () => {
   const policy = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.equal(policy.match(/script-src ([^;]+)/)[1], scriptHashes(html));
   assert.match(policy, /default-src 'none'/);

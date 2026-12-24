@@ -16,4 +16,4 @@ Entries are never put in the file or sent anywhere. They are saved (unencrypted,
 
 `node --test` (no dependencies). The browser tests need Google Chrome, or set `CHROME` to a Chromium path; they are skipped if it's missing.
 
-After editing any script in the page, run `node test/update-csp.mjs`. The security policy only runs scripts whose hashes it lists.
+After editing any script in the page, run `node tools/update-csp.mjs`. The security policy only runs scripts whose hashes it lists.
