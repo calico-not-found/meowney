@@ -73,6 +73,8 @@ The page shows these steps with the person's own numbers, under "How this is cal
 - **Employer match** is in neither figure, because it goes straight into the 401(k).
 - **Paystub corrections** are added to the federal and state income tax steps.
 
+**HSA:** the limit is reduced for months without coverage and for employer deposits. A spouse aged 55 or older can add their own catch-up on a family plan. Bank deposits lower income tax but not payroll tax. The page mentions the December 1 "last-month rule" but doesn't apply it.
+
 ## Security
 
 | Risk                  | Protection                                                                                                            |

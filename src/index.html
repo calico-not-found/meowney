@@ -108,9 +108,20 @@
 						</div>
 						<div id="hsaRow">
 							<div id="hsaPair"></div>
-							<label style="margin-top: 10px"
-								>Your employer puts in, $ a year<input type="number" step="100" data-k="hsaEmployer"
-							/></label>
+							<div class="grid" style="margin-top: 10px">
+								<label>Your employer puts in, $ a year<input type="number" step="100" data-k="hsaEmployer" /></label>
+								<label>Months covered this year<input type="number" data-k="hsaMonths" /></label>
+								<label
+									>You deposit from<select data-k="hsaVia">
+										<option value="paycheck">Paycheck</option>
+										<option value="bank">Bank account</option>
+									</select></label
+								>
+							</div>
+							<label class="check" id="hsaSpouseRow"
+								><input type="checkbox" data-k="hsaSpouse" />My spouse can also add $1,000 to their own HSA (55 or
+								older, covered, and not on Medicare)</label
+							>
 						</div>
 						<small id="hsaInfo"></small>
 					</div>
@@ -371,6 +382,10 @@
 					</div>
 					<div class="scroll"><table id="limits"></table></div>
 					<div id="limNotes"></div>
+					<small style="margin-top: 10px"
+						>Deadlines: 401(k) money comes from paychecks during the year. You can usually add to an IRA or HSA until
+						the tax filing deadline the next April.</small
+					>
 				</section>
 			</div>
 			<section class="card last">

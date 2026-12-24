@@ -127,6 +127,7 @@ function render() {
 	document.querySelectorAll('.who').forEach((el) => (el.hidden = !joint));
 	$('localHint').textContent = LOCAL[S.state] || '';
 	$('hsaRow').hidden = S.hsaCover === 'none';
+	$('hsaSpouseRow').hidden = !(joint && S.hsaCover === 'family' && S.persons[1].age >= 55);
 
 	const show = (i, key) => {
 		const { limit, amount, base } = account(r, i, key),
@@ -179,8 +180,14 @@ function render() {
 			? 'You need a high-deductible health plan to use an HSA. If you have one, choose your coverage.'
 			: (r.hsaEmployer > 0 && r.hsaLimit < 1
 					? 'Your employer already fills the yearly limit.'
-					: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.') +
-				(S.persons[0].age >= 65 ? " You can't add to an HSA once you enroll in Medicare." : '');
+					: amountLine(r.hsa, r.hsaLimit) +
+						(S.hsaVia === 'paycheck'
+							? ' Skips income tax and payroll tax.'
+							: ' Lowers income tax, but not Social Security or Medicare.')) +
+				(S.persons[0].age >= 65 ? ' Count only the months before Medicare starts.' : '') +
+				(S.hsaMonths < 12
+					? ' If you are covered on December 1, you may qualify for the full-year limit, but only if you stay covered all of the next year.'
+					: '');
 
 	renderBudget(S, r);
 	renderOutlook(r);
@@ -361,10 +368,15 @@ function renderSteps(r) {
 	const adjusted = S.adj.federal || S.adj.state ? ' Adjusted to match your paystub.' : '';
 	const about = {
 		premiums: ['Health premiums and other pre-tax', 'Taken out before federal tax.'],
-		hsa: ['HSA', 'Taken out before federal tax.'],
+		hsa: [
+			'HSA',
+			S.hsaVia === 'paycheck'
+				? 'Taken out before federal tax.'
+				: 'You pay this from your bank account. It lowers income tax only.'
+		],
 		k: ['Traditional 401(k)', 'Lowers income tax, but not Social Security or Medicare.'],
 		federal: ['Federal income tax', `Worked out on ${usd(r.agi)}, less your standard deduction.${adjusted}`],
-		fica: ['Social Security and Medicare', 'Worked out on pay after premiums and HSA only.'],
+		fica: ['Social Security and Medicare', 'Worked out on pay after premiums and paycheck HSA money only.'],
 		state: [
 			S.localPct ? 'State and local income tax' : 'State income tax',
 			`An estimate, using your state's rules.${adjusted}`

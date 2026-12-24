@@ -185,3 +185,33 @@ test('employer HSA money uses up the same limit, and grows with the rest', () =>
 	const s = plan({ hsaCover: 'self', hsaEmployer: 1000 });
 	assert.equal(E.projectSavings(s, E.compute(s)).yearly, 1000);
 });
+
+test('a spouse 55 or older adds their own HSA catch-up on a family plan', () => {
+	const limit = (top, age = 55, spouseAge = 55) =>
+		run({ status: 'mfj', hsaCover: 'family', hsaSpouse: true, ...top }, { age }, { age: spouseAge }).hsaLimit;
+	assert.equal(limit(), 11000);
+	assert.equal(limit({ hsaSpouse: false }), 10000);
+	assert.equal(limit({}, 40), 10000, 'only the spouse is 55');
+	assert.equal(limit({}, 55, 54), 10000);
+	assert.equal(limit({ hsaCover: 'self' }), 5500);
+	assert.equal(limit({ status: 'single' }), 10000);
+	assert.equal(limit({ hsaEmployer: 20000 }), 1000, "employer money can't use up the spouse's part");
+});
+
+test('the HSA limit counts only covered months', () => {
+	const limit = (top, age) => run({ hsaCover: 'self', ...top }, { age }).hsaLimit;
+	assert.equal(limit({ hsaMonths: 6 }, 30), 2250);
+	assert.equal(limit({ hsaMonths: 6 }, 65), 2750);
+	assert.equal(limit({ hsaMonths: 6, hsaEmployer: 1000 }, 30), 1250);
+});
+
+test('HSA money from a bank account saves income tax but not payroll tax', () => {
+	const none = run(),
+		at = (hsaVia) => run({ hsaCover: 'self', hsaPct: 100, hsaVia });
+	near(none.federal - at('bank').federal, 990);
+	near(none.fica - at('bank').fica, 0);
+	near(none.fica - at('paycheck').fica, 344.25);
+	const couple = (hsaPct) =>
+		run({ status: 'mfj', hsaCover: 'family', hsaSpouse: true, hsaPct }, { age: 55 }, { age: 55 });
+	near(couple(0).fica - couple(100).fica, 765, 0.01, "the spouse's $1,000 isn't from this paycheck");
+});

@@ -57,6 +57,9 @@ export function randomPlan({ next, pick }) {
 		hsaCover: pick(['none', 'self', 'family']),
 		hsaPct: 10 * next(),
 		hsaEmployer: pick([0, 1000]),
+		hsaMonths: pick([1, 6, 12]),
+		hsaVia: pick(['paycheck', 'bank']),
+		hsaSpouse: next() < 0.5,
 		pretaxMo: pick([0, 200]),
 		posttaxMo: pick([0, 50]),
 		persons: [person(), person()]

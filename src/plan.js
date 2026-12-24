@@ -124,6 +124,7 @@ export function applyPaystub(s, stub) {
 		posttaxMo: (stub.post * n) / 12,
 		hsaPct: pct(stub.hsa),
 		hsaCover: stub.hsa > 0 && s.hsaCover === 'none' ? 'self' : s.hsaCover,
+		hsaVia: stub.hsa > 0 ? 'paycheck' : s.hsaVia,
 		adj: { federal: 0, state: 0 },
 		persons: [
 			{

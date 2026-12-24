@@ -98,3 +98,20 @@ ui('after-tax 401(k) appears only when the plan allows it', async () => {
 	await type(at('amt', 'afterPct'), '5000');
 	assert.match(await text('flow'), /After-tax 401\(k\)\$417\$5,000/);
 });
+
+ui('HSA questions appear when they matter and change the limit', async () => {
+	const shown = (sel) => ev(`document.querySelector('${sel}').checkVisibility()`);
+	assert.equal(await shown('[data-k="hsaMonths"]'), false);
+	await choose('[data-k="status"]', 'mfj');
+	await choose('[data-k="hsaCover"]', 'family');
+	assert.deepEqual([await shown('[data-k="hsaMonths"]'), await shown('#hsaSpouseRow')], [true, false]);
+	await type(at('k', 'age', 1), '56');
+	await click('[data-k="hsaSpouse"]');
+	await click(at('max', 'hsaPct'));
+	assert.equal(await value(at('amt', 'hsaPct')), '10000');
+	await type('[data-k="hsaMonths"]', '6');
+	assert.equal(await value(at('amt', 'hsaPct')), '5000', 'stays at the maximum');
+	assert.match(await text('hsaInfo'), /December 1/);
+	await choose('[data-k="hsaVia"]', 'bank');
+	assert.match(await text('hsaInfo'), /not Social Security/);
+});

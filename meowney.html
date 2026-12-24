@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-jkGD7hYQJ4HGSlLIZDZ0hmwhJPmkIps/cYf58TRguag='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-FZrXn/1GsJGL+sbnVYd0xzp7RsrmLaeM5HwMWGE9ByY='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -775,9 +775,20 @@ details[open] > summary .peek {
 						</div>
 						<div id="hsaRow">
 							<div id="hsaPair"></div>
-							<label style="margin-top: 10px"
-								>Your employer puts in, $ a year<input type="number" step="100" data-k="hsaEmployer"
-							/></label>
+							<div class="grid" style="margin-top: 10px">
+								<label>Your employer puts in, $ a year<input type="number" step="100" data-k="hsaEmployer" /></label>
+								<label>Months covered this year<input type="number" data-k="hsaMonths" /></label>
+								<label
+									>You deposit from<select data-k="hsaVia">
+										<option value="paycheck">Paycheck</option>
+										<option value="bank">Bank account</option>
+									</select></label
+								>
+							</div>
+							<label class="check" id="hsaSpouseRow"
+								><input type="checkbox" data-k="hsaSpouse" />My spouse can also add $1,000 to their own HSA (55 or
+								older, covered, and not on Medicare)</label
+							>
 						</div>
 						<small id="hsaInfo"></small>
 					</div>
@@ -1038,6 +1049,10 @@ details[open] > summary .peek {
 					</div>
 					<div class="scroll"><table id="limits"></table></div>
 					<div id="limNotes"></div>
+					<small style="margin-top: 10px"
+						>Deadlines: 401(k) money comes from paychecks during the year. You can usually add to an IRA or HSA until
+						the tax filing deadline the next April.</small
+					>
 				</section>
 			</div>
 			<section class="card last">
@@ -1286,6 +1301,18 @@ function workplacePlan(p, Y) {
 	return { ...p, k, kTrad, forcedRoth, kLimit, match, missedMatch, afterLimit, after };
 }
 
+// Yearly HSA limits. Months without coverage don't count, and employer deposits use up the same limit.
+function hsaLimits(s, Y, [me, spouse]) {
+	if (s.hsaCover === 'none') return { hsaLimit: 0, hsaOwnLimit: 0, hsaEmployer: 0 };
+	const covered = s.hsaMonths / 12;
+	const catchUp = (person) => (person?.age >= 55 ? FIXED.hsa55 * covered : 0);
+	const total = Y.hsa[s.hsaCover] * covered + catchUp(me);
+	const hsaEmployer = Math.min(s.hsaEmployer, total);
+	const hsaOwnLimit = total - hsaEmployer;
+	const spouseExtra = s.hsaSpouse && s.hsaCover === 'family' ? catchUp(spouse) : 0;
+	return { hsaLimit: hsaOwnLimit + spouseExtra, hsaOwnLimit, hsaEmployer };
+}
+
 // Adds IRA limits and amounts to each person. magi is household income before any IRA deduction.
 function addIras(people, s, Y, gross, magi) {
 	const joint = s.status === 'mfj';
@@ -1365,13 +1392,12 @@ function compute(s) {
 	const gross = sum(earners, (p) => p.salary);
 
 	// Premiums and the HSA come out of the first person's pay.
-	const { salary, age } = earners[0];
+	const { salary } = earners[0];
 	const pretax = Math.min(s.pretaxMo * 12, salary);
-	// Employer deposits use up the same yearly limit.
-	const hsaTotal = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (age >= 55 ? FIXED.hsa55 : 0);
-	const hsaEmployer = Math.min(s.hsaEmployer, hsaTotal);
-	const hsaLimit = hsaTotal - hsaEmployer;
+	const { hsaLimit, hsaOwnLimit, hsaEmployer } = hsaLimits(s, Y, earners);
 	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax);
+	// Only paycheck deposits skip payroll tax. A spouse's catch-up goes into their own HSA, so it never does here.
+	const hsaPaycheck = s.hsaVia === 'paycheck' ? Math.min(hsa, hsaOwnLimit) : 0;
 
 	const plans = earners.map((p) => workplacePlan(p, Y));
 	const kTrad = sum(plans, (p) => p.kTrad);
@@ -1385,7 +1411,7 @@ function compute(s) {
 		credit = childCredit(s, Y, agi);
 	const federal = pos(taxBeforeCredit - credit);
 	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, converted, federal });
-	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsa : 0)));
+	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsaPaycheck : 0)));
 
 	const r = {
 		gross,
@@ -1398,7 +1424,7 @@ function compute(s) {
 		pretax,
 		converted,
 		posttax: s.posttaxMo * 12,
-		refund: refundableCredits(s, Y, people, magi, agi, pos(credit - taxBeforeCredit)),
+		refund: refundableCredits(s, Y, people, magi + hsa - hsaPaycheck, agi, pos(credit - taxBeforeCredit)),
 		fica: payrollTax(s, Y, wages),
 		programs: statePrograms(s, Y, people),
 		federal: pos(federal + s.adj.federal),
@@ -1437,6 +1463,9 @@ const DEFAULTS = {
 	hsaCover: 'none',
 	hsaPct: 0,
 	hsaEmployer: 0,
+	hsaMonths: 12,
+	hsaVia: 'paycheck',
+	hsaSpouse: false,
 	pretaxMo: 150,
 	posttaxMo: 0,
 	retireAge: 65,
@@ -1503,6 +1532,9 @@ const RULES = {
 	returnPct: { min: 0, max: 12 },
 	hsaPct: percent,
 	hsaEmployer: money,
+	hsaMonths: { min: 1, max: 12, whole: true },
+	hsaVia: { choices: ['paycheck', 'bank'] },
+	hsaSpouse: { flag: true },
 	kPct: percent,
 	afterPct: percent,
 	iraPct: percent,
@@ -1706,6 +1738,7 @@ function applyPaystub(s, stub) {
 		posttaxMo: (stub.post * n) / 12,
 		hsaPct: pct(stub.hsa),
 		hsaCover: stub.hsa > 0 && s.hsaCover === 'none' ? 'self' : s.hsaCover,
+		hsaVia: stub.hsa > 0 ? 'paycheck' : s.hsaVia,
 		adj: { federal: 0, state: 0 },
 		persons: [
 			{
@@ -2115,6 +2148,7 @@ function render() {
 	document.querySelectorAll('.who').forEach((el) => (el.hidden = !joint));
 	$('localHint').textContent = LOCAL[S.state] || '';
 	$('hsaRow').hidden = S.hsaCover === 'none';
+	$('hsaSpouseRow').hidden = !(joint && S.hsaCover === 'family' && S.persons[1].age >= 55);
 
 	const show = (i, key) => {
 		const { limit, amount, base } = account(r, i, key),
@@ -2167,8 +2201,14 @@ function render() {
 			? 'You need a high-deductible health plan to use an HSA. If you have one, choose your coverage.'
 			: (r.hsaEmployer > 0 && r.hsaLimit < 1
 					? 'Your employer already fills the yearly limit.'
-					: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.') +
-				(S.persons[0].age >= 65 ? " You can't add to an HSA once you enroll in Medicare." : '');
+					: amountLine(r.hsa, r.hsaLimit) +
+						(S.hsaVia === 'paycheck'
+							? ' Skips income tax and payroll tax.'
+							: ' Lowers income tax, but not Social Security or Medicare.')) +
+				(S.persons[0].age >= 65 ? ' Count only the months before Medicare starts.' : '') +
+				(S.hsaMonths < 12
+					? ' If you are covered on December 1, you may qualify for the full-year limit, but only if you stay covered all of the next year.'
+					: '');
 
 	renderBudget(S, r);
 	renderOutlook(r);
@@ -2349,10 +2389,15 @@ function renderSteps(r) {
 	const adjusted = S.adj.federal || S.adj.state ? ' Adjusted to match your paystub.' : '';
 	const about = {
 		premiums: ['Health premiums and other pre-tax', 'Taken out before federal tax.'],
-		hsa: ['HSA', 'Taken out before federal tax.'],
+		hsa: [
+			'HSA',
+			S.hsaVia === 'paycheck'
+				? 'Taken out before federal tax.'
+				: 'You pay this from your bank account. It lowers income tax only.'
+		],
 		k: ['Traditional 401(k)', 'Lowers income tax, but not Social Security or Medicare.'],
 		federal: ['Federal income tax', `Worked out on ${usd(r.agi)}, less your standard deduction.${adjusted}`],
-		fica: ['Social Security and Medicare', 'Worked out on pay after premiums and HSA only.'],
+		fica: ['Social Security and Medicare', 'Worked out on pay after premiums and paycheck HSA money only.'],
 		state: [
 			S.localPct ? 'State and local income tax' : 'State income tax',
 			`An estimate, using your state's rules.${adjusted}`

@@ -78,6 +78,18 @@ function workplacePlan(p, Y) {
 	return { ...p, k, kTrad, forcedRoth, kLimit, match, missedMatch, afterLimit, after };
 }
 
+// Yearly HSA limits. Months without coverage don't count, and employer deposits use up the same limit.
+function hsaLimits(s, Y, [me, spouse]) {
+	if (s.hsaCover === 'none') return { hsaLimit: 0, hsaOwnLimit: 0, hsaEmployer: 0 };
+	const covered = s.hsaMonths / 12;
+	const catchUp = (person) => (person?.age >= 55 ? FIXED.hsa55 * covered : 0);
+	const total = Y.hsa[s.hsaCover] * covered + catchUp(me);
+	const hsaEmployer = Math.min(s.hsaEmployer, total);
+	const hsaOwnLimit = total - hsaEmployer;
+	const spouseExtra = s.hsaSpouse && s.hsaCover === 'family' ? catchUp(spouse) : 0;
+	return { hsaLimit: hsaOwnLimit + spouseExtra, hsaOwnLimit, hsaEmployer };
+}
+
 // Adds IRA limits and amounts to each person. magi is household income before any IRA deduction.
 function addIras(people, s, Y, gross, magi) {
 	const joint = s.status === 'mfj';
@@ -157,13 +169,12 @@ export function compute(s) {
 	const gross = sum(earners, (p) => p.salary);
 
 	// Premiums and the HSA come out of the first person's pay.
-	const { salary, age } = earners[0];
+	const { salary } = earners[0];
 	const pretax = Math.min(s.pretaxMo * 12, salary);
-	// Employer deposits use up the same yearly limit.
-	const hsaTotal = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (age >= 55 ? FIXED.hsa55 : 0);
-	const hsaEmployer = Math.min(s.hsaEmployer, hsaTotal);
-	const hsaLimit = hsaTotal - hsaEmployer;
+	const { hsaLimit, hsaOwnLimit, hsaEmployer } = hsaLimits(s, Y, earners);
 	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax);
+	// Only paycheck deposits skip payroll tax. A spouse's catch-up goes into their own HSA, so it never does here.
+	const hsaPaycheck = s.hsaVia === 'paycheck' ? Math.min(hsa, hsaOwnLimit) : 0;
 
 	const plans = earners.map((p) => workplacePlan(p, Y));
 	const kTrad = sum(plans, (p) => p.kTrad);
@@ -177,7 +188,7 @@ export function compute(s) {
 		credit = childCredit(s, Y, agi);
 	const federal = pos(taxBeforeCredit - credit);
 	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, converted, federal });
-	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsa : 0)));
+	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsaPaycheck : 0)));
 
 	const r = {
 		gross,
@@ -190,7 +201,7 @@ export function compute(s) {
 		pretax,
 		converted,
 		posttax: s.posttaxMo * 12,
-		refund: refundableCredits(s, Y, people, magi, agi, pos(credit - taxBeforeCredit)),
+		refund: refundableCredits(s, Y, people, magi + hsa - hsaPaycheck, agi, pos(credit - taxBeforeCredit)),
 		fica: payrollTax(s, Y, wages),
 		programs: statePrograms(s, Y, people),
 		federal: pos(federal + s.adj.federal),
