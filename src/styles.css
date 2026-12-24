@@ -122,7 +122,8 @@ header :focus-visible {
 #cat[data-mood='crying'] .crying {
 	display: inline;
 }
-#cat[data-mood='crying'] .lucky {
+#cat[data-mood='crying'] .lucky,
+#cat[data-mood='celebrating'] .lucky {
 	display: none;
 }
 #cat .paw {

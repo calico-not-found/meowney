@@ -241,7 +241,7 @@ function render() {
 			.map(([name]) => name)
 			.join(' and ');
 	$('catSay').textContent = {
-		celebrating: `Congratulations! You maxed out your ${accounts}.`,
+		celebrating: `恭喜发财 (congratulations, and may you get rich)! You maxed out your ${accounts}.`,
 		calm:
 			used === null ? 'Money is coming your way.' : `Over halfway: ${percent} of your ${accounts} limit. Keep going!`,
 		crying: `吃土 (eating dirt, or broke)! You're at ${percent} of your ${accounts} limit. Reach 50% to cheer the cat up.`,

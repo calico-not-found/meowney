@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-PzlBvlirKmLOBEYy+Tqo/EXzElylPjMXLf2N5YyrVPQ='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-XlMO65oN5BtyIumzuzc2X6Kco6n0kJsDdRYuEDXnuh8='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -137,7 +137,8 @@ header :focus-visible {
 #cat[data-mood='crying'] .crying {
 	display: inline;
 }
-#cat[data-mood='crying'] .lucky {
+#cat[data-mood='crying'] .lucky,
+#cat[data-mood='celebrating'] .lucky {
 	display: none;
 }
 #cat .paw {
@@ -878,6 +879,10 @@ li {
 							<g class="mood crying" text-anchor="middle" font-size="17" font-weight="700" fill="#7d1713">
 								<text x="87" y="158" lang="zh-Hans">吃</text>
 								<text x="87" y="177" lang="zh-Hans">土</text>
+							</g>
+							<g class="mood celebrating" text-anchor="middle" font-size="17" font-weight="700" fill="#7d1713">
+								<text x="87" y="158" lang="zh-Hans">发</text>
+								<text x="87" y="177" lang="zh-Hans">财</text>
 							</g>
 							<g stroke="#3b2a22" stroke-width="2.500" stroke-linecap="round" fill="none">
 								<path d="M34 82l-18-3M35 90l-17 4M130 82l18-3M129 90l17 4" />
@@ -2059,7 +2064,7 @@ function render() {
 			.map(([name]) => name)
 			.join(' and ');
 	$('catSay').textContent = {
-		celebrating: `Congratulations! You maxed out your ${accounts}.`,
+		celebrating: `恭喜发财 (congratulations, and may you get rich)! You maxed out your ${accounts}.`,
 		calm:
 			used === null ? 'Money is coming your way.' : `Over halfway: ${percent} of your ${accounts} limit. Keep going!`,
 		crying: `吃土 (eating dirt, or broke)! You're at ${percent} of your ${accounts} limit. Reach 50% to cheer the cat up.`,
