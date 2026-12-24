@@ -59,6 +59,15 @@ export function setContribution(s, person, key, kind, value = 0) {
 	);
 }
 
+// Move 401(k) money between pre-tax and Roth. The total stays the same.
+// kind: 'share' (percent that is Roth), or 'trad' or 'roth' (yearly dollars for that side).
+export function setSplit(s, person, kind, value) {
+	const { k, rothShare } = compute(s).people[person];
+	if (!(k > 0)) return s;
+	const share = { share: value, roth: (value / k) * 100, trad: (1 - value / k) * 100 }[kind];
+	return change(s, person, 'rothShare', cleanValue(RULES.rothShare, share, rothShare));
+}
+
 // Fill accounts in priority order while annual take-home stays at or above the floor:
 // employer match, HSA, IRA, rest of the 401(k), then after-tax 401(k).
 export function optimize(s, monthlyFloor) {

@@ -32,8 +32,8 @@ test('no growth is promised at or past retirement age', () => {
 });
 
 test('Roth or traditional: savings follow the tax bracket, whichever type is chosen', () => {
-	for (const kType of ['trad', 'roth']) {
-		const t = E.traditionalSavings(plan({}, { kPct: 10, kType }));
+	for (const rothShare of [0, 40, 100]) {
+		const t = E.traditionalSavings(plan({}, { kPct: 10, rothShare }));
 		assert.equal(t.amount, 10000);
 		near(t.saved, 2200);
 		near(t.rate, 22);

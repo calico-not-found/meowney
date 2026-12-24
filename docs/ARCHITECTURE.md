@@ -48,6 +48,8 @@ Listed in build order. A module may only import from those above it; the build e
 
 **Backdoor Roth IRA:** the full limit applies at any income and there is no deduction. If the person has pre-tax IRA money, the taxable share is `balance / (balance + contribution)`. That share is added to taxable income, but not to payroll tax or to the Roth income test.
 
+**Pre-tax and Roth 401(k):** `kPct` sets the total, which decides the limit and the match. `rothShare` is the percent of it that is Roth. Catch-up money that must be Roth raises the Roth side if the split is too low.
+
 **Mega backdoor Roth:** after-tax 401(k) money can use what is left of the yearly total cap after employee and employer contributions. It lowers take-home but not taxes.
 
 **Filling accounts** goes in this order: match, HSA, IRA, the rest of the 401(k), after-tax 401(k). It stops at the take-home target.

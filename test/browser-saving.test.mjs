@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { at, click, ev, load, text, type, ui, value } from '../tools/chrome.mjs';
 
-const KEY = 'meowney-plan';
-const OLD_KEY = 'paycheck-planner-v1';
+const KEY = 'meowney-plan-2';
+const OLD_KEY = 'meowney-plan';
+const OLDEST_KEY = 'paycheck-planner-v1';
 const saved = () => ev(`localStorage.getItem('${KEY}')`);
 const ticked = () => ev("document.getElementById('remember').checked");
 
@@ -58,7 +59,7 @@ ui('numbers saved by an older copy are moved, so that copy can no longer overwri
 	assert.equal(await value(at('k', 'salary')), '64000');
 	assert.match(await saved(), /"salary": 64000/);
 	assert.equal(await ev(`localStorage.getItem('${OLD_KEY}')`), null);
-	await ev(`localStorage.setItem('${OLD_KEY}', 'from an older copy'), 0`);
+	await ev(`localStorage.setItem('${OLD_KEY}', 'from an older copy'), localStorage.setItem('${OLDEST_KEY}', 'x'), 0`);
 	await click('#remember');
-	assert.equal(await ev('localStorage.length'), 0, 'forgetting removes both');
+	assert.equal(await ev('localStorage.length'), 0, 'forgetting removes all of them');
 });

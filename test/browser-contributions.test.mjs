@@ -142,3 +142,22 @@ ui('FSA amounts lower take-home, stop at the limit and warn about an HSA', async
 		/\$0 for dependent care, because it can't be more than the lower-paid spouse earns/
 	);
 });
+
+ui('pre-tax and Roth 401(k) amounts trade off within one total', async () => {
+	const split = (kind) => at('split', kind);
+	const amounts = async () => [+(await value(split('trad'))), +(await value(split('roth')))];
+	assert.deepEqual(await amounts(), [8500, 0]);
+	const before = await text('hero');
+	await type(split('roth'), '3500');
+	assert.deepEqual(await amounts(), [5000, 3500]);
+	assert.equal(await dollars('kPct'), 8500);
+	assert.notEqual(await text('hero'), before);
+	await type(split('trad'), '8500');
+	assert.deepEqual(await amounts(), [8500, 0]);
+	assert.equal(await text('hero'), before);
+	await click(split('share'));
+	const [trad, roth] = await amounts();
+	assert.ok(Math.abs(trad - 4250) <= 200 && trad + roth === 8500, `slider gave ${trad} and ${roth}`);
+	await type(at('amt', 'kPct'), '0');
+	assert.equal(await ev(`document.querySelector('${split('roth')}').disabled`), true);
+});

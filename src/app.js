@@ -11,6 +11,7 @@ import {
 	limitsUsed,
 	mood,
 	setContribution,
+	setSplit,
 	setField,
 	sliderMax
 } from './plan.js';
@@ -58,9 +59,14 @@ $('people').innerHTML = [0, 1]
 		(i) => `<div class="person" id="person${i}">
   <h3 class="who" style="margin:${i ? 22 : 0}px 0 10px">${i ? 'Spouse' : 'You'}</h3>
   <div class="contrib">
-    <div class="top"><h3>401(k)</h3><select data-p="${i}" data-k="kType" aria-label="401(k) type"><option value="trad">Traditional (pre-tax)</option><option value="roth">Roth (after tax)</option></select></div>
+    <h3>401(k)</h3>
     <label class="check" style="margin:6px 0"><input type="checkbox" data-p="${i}" data-k="plan">I have a 401(k) or 403(b) at work</label>
     <div id="k${i}">${pair(i, 'kPct', '401(k)')}<small id="kInfo${i}"></small>
+    <div class="split" role="group" aria-label="Pre-tax and Roth split">
+      <label>Pre-tax, $ a year<input type="number" min="0" step="100" data-p="${i}" data-split="trad"></label>
+      <input type="range" min="0" max="100" step="1" data-p="${i}" data-split="share" aria-label="Percent of your 401(k) that is Roth">
+      <label>Roth, $ a year<input type="number" min="0" step="100" data-p="${i}" data-split="roth"></label>
+    </div><small id="splitInfo${i}"></small>
     <div class="grid match" style="margin-top:10px"><label>Employer matches, %<input type="number" min="0" max="200" step="5" data-p="${i}" data-k="matchRate"></label><label>…on up to this % of pay<input type="number" min="0" max="100" step="0.5" data-p="${i}" data-k="matchUpTo"></label></div>
     <small>Your employer's match is in your benefits information. The starting values are only an example.</small>
     <label class="check" style="margin:12px 0 0"><input type="checkbox" data-p="${i}" data-k="afterTax">My plan allows after-tax contributions with Roth conversion ("mega backdoor Roth")</label>
@@ -161,6 +167,20 @@ function render({ save = true } = {}) {
 		$('balance' + i).hidden = p.iraType !== 'backdoor';
 		$('kInfo' + i).textContent =
 			amountLine(p.k, p.kLimit) + (p.match > 0 ? ` Your employer adds ${usd(p.match)} a year.` : '');
+		const split = {
+			trad: Math.round(p.kTrad),
+			roth: Math.round(p.kRoth),
+			share: Math.round((p.kRoth / p.k) * 100) || 0
+		};
+		document.querySelectorAll(`[data-p="${i}"][data-split]`).forEach((el) => {
+			el.disabled = !(p.k > 0);
+			setValue(el, split[el.dataset.split]);
+		});
+		const ofPay = (x) => +((x / p.salary) * 100).toFixed(1) + '%';
+		$('splitInfo' + i).textContent =
+			p.k > 0
+				? `That's ${ofPay(p.kTrad)} of pay pre-tax and ${ofPay(p.kRoth)} Roth. They share one limit. Pre-tax lowers your taxes now, and Roth is tax-free in retirement.`
+				: 'Put money in your 401(k) to split it between pre-tax and Roth.';
 		$('iraInfo' + i).textContent =
 			p.rothLimit <= 0 && p.iraType === 'roth' && r.gross > 0
 				? 'Your income is too high to put money directly into a Roth IRA. Choose Backdoor Roth to see the workaround.'
@@ -212,7 +232,8 @@ function render({ save = true } = {}) {
 			r.saved,
 			'save',
 			[
-				['401(k)', r.k],
+				['Pre-tax 401(k)', r.people.reduce((sum, p) => sum + p.kTrad, 0)],
+				['Roth 401(k)', r.people.reduce((sum, p) => sum + p.kRoth, 0)],
 				['After-tax 401(k)', r.after],
 				['IRA', r.ira],
 				['HSA', r.hsa]
@@ -376,7 +397,7 @@ function render({ save = true } = {}) {
 			notes.push(
 				`Backdoor Roth: ${usd(p.converted)} of the ${usd(p.ira)} you convert is taxed, because of the pre-tax money already in your IRAs. Moving that money into a 401(k) first can avoid this.`
 			);
-		if (p.forcedRoth > 0 && p.kType === 'trad')
+		if (p.kRoth > (p.k * p.rothShare) / 100 + 1)
 			notes.push(
 				`${usd(p.forcedRoth)} of the 401(k) is catch-up money that must go in as Roth, because pay is over ${usd(Y.rothCatchupWage)}.`
 			);
@@ -473,7 +494,7 @@ function updateWithUndo(next, noteId, html) {
 
 document.addEventListener('input', (e) => {
 	const el = e.target,
-		{ k: key, pct, amt } = el.dataset,
+		{ k: key, pct, amt, split } = el.dataset,
 		person = el.dataset.p === undefined ? null : +el.dataset.p;
 	if (pct || amt)
 		return update(
@@ -485,6 +506,7 @@ document.addEventListener('input', (e) => {
 				parseNumber(el.value)
 			)
 		);
+	if (split) return update(setSplit(S, person, split, parseNumber(el.value)));
 	const budgeted = budgetInput(S, el);
 	if (budgeted) return update(budgeted);
 	if (!key) return;

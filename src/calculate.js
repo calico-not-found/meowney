@@ -63,7 +63,8 @@ function workplacePlan(p, Y) {
 	const k = Math.min((p.kPct / 100) * p.salary, kLimit);
 	// High earners' catch-up dollars must be Roth.
 	const forcedRoth = p.salary > Y.rothCatchupWage ? pos(k - base) : 0;
-	const kTrad = p.kType === 'roth' ? 0 : k - forcedRoth;
+	const kRoth = Math.max((k * p.rothShare) / 100, forcedRoth),
+		kTrad = k - kRoth;
 
 	// Everything except catch-up shares one cap: the plan total or all of your pay, whichever is less.
 	const room = p.plan ? pos(Math.min(Y.kTotal, p.salary) - Math.min(k, base)) : 0;
@@ -72,7 +73,7 @@ function workplacePlan(p, Y) {
 	const missedMatch = p.plan ? (pos(Math.min(matchPay, kLimit) - k) * p.matchRate) / 100 : 0;
 	const afterLimit = p.afterTax ? Math.min(room - match, p.salary - k) : 0;
 	const after = Math.min((p.afterPct / 100) * p.salary, afterLimit);
-	return { ...p, k, kTrad, forcedRoth, kLimit, match, missedMatch, afterLimit, after };
+	return { ...p, k, kTrad, kRoth, forcedRoth, kLimit, match, missedMatch, afterLimit, after };
 }
 
 // Yearly HSA limits. Months without coverage don't count, and employer deposits use up the same limit.

@@ -30,7 +30,7 @@ SOFTWARE.
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-V0uSjzBCSwzv907WhQUTA7PjBG8U+Z/Tq/IkRaOmI7k='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-9rrKog3XcNoEZwU/XFad07jowlZb/lGABCpjvTELYjs='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -590,6 +590,26 @@ li {
 .shares i {
 	border-radius: 0;
 	flex: none;
+}
+.split {
+	display: grid;
+	grid-template-columns: 110px minmax(0, 1fr) 110px;
+	gap: 12px;
+	align-items: end;
+	margin-top: 12px;
+}
+.split input[type='range'] {
+	margin-bottom: 10px;
+}
+@media (max-width: 560px) {
+	.split {
+		grid-template-columns: 1fr 1fr;
+	}
+	.split input[type='range'] {
+		grid-row: 2;
+		grid-column: 1 / -1;
+		margin: 0;
+	}
 }
 #restToSavings {
 	display: block;
@@ -1305,7 +1325,8 @@ function workplacePlan(p, Y) {
 	const k = Math.min((p.kPct / 100) * p.salary, kLimit);
 	// High earners' catch-up dollars must be Roth.
 	const forcedRoth = p.salary > Y.rothCatchupWage ? pos(k - base) : 0;
-	const kTrad = p.kType === 'roth' ? 0 : k - forcedRoth;
+	const kRoth = Math.max((k * p.rothShare) / 100, forcedRoth),
+		kTrad = k - kRoth;
 
 	// Everything except catch-up shares one cap: the plan total or all of your pay, whichever is less.
 	const room = p.plan ? pos(Math.min(Y.kTotal, p.salary) - Math.min(k, base)) : 0;
@@ -1314,7 +1335,7 @@ function workplacePlan(p, Y) {
 	const missedMatch = p.plan ? (pos(Math.min(matchPay, kLimit) - k) * p.matchRate) / 100 : 0;
 	const afterLimit = p.afterTax ? Math.min(room - match, p.salary - k) : 0;
 	const after = Math.min((p.afterPct / 100) * p.salary, afterLimit);
-	return { ...p, k, kTrad, forcedRoth, kLimit, match, missedMatch, afterLimit, after };
+	return { ...p, k, kTrad, kRoth, forcedRoth, kLimit, match, missedMatch, afterLimit, after };
 }
 
 // Yearly HSA limits. Months without coverage don't count, and employer deposits use up the same limit.
@@ -1531,7 +1552,7 @@ const DEFAULTS = {
 			age: 30,
 			plan: true,
 			kPct: 10,
-			kType: 'trad',
+			rothShare: 0,
 			matchRate: 50,
 			matchUpTo: 6,
 			afterTax: false,
@@ -1545,7 +1566,7 @@ const DEFAULTS = {
 			age: 30,
 			plan: false,
 			kPct: 0,
-			kType: 'trad',
+			rothShare: 0,
 			matchRate: 0,
 			matchUpTo: 0,
 			afterTax: false,
@@ -1566,7 +1587,6 @@ const RULES = {
 	status: { choices: ['single', 'mfj', 'mfs', 'hoh'] },
 	state: { choices: Object.keys(STATES[YEARS[0]]) },
 	hsaCover: { choices: ['none', 'self', 'family'] },
-	kType: { choices: ['trad', 'roth'] },
 	iraType: { choices: ['trad', 'roth', 'backdoor'] },
 	kids: { min: 0, max: 12, whole: true },
 	age: { min: 16, max: 100, whole: true },
@@ -1590,6 +1610,8 @@ const RULES = {
 	hsaVia: { choices: ['paycheck', 'bank'] },
 	hsaSpouse: { flag: true },
 	kPct: percent,
+	// Percent of the 401(k) money that goes in as Roth. The rest is pre-tax.
+	rothShare: percent,
 	afterPct: percent,
 	iraPct: percent,
 	matchUpTo: percent,
@@ -1626,6 +1648,9 @@ function parseNumber(text) {
 // Earlier versions had every state. Those plans now use 'other', where people enter their own rate.
 const droppedState = (raw) =>
 	/^[A-Z]{2}$/.test(raw?.state) && !RULES.state.choices.includes(raw.state) ? raw.state : null;
+// Earlier versions made the whole 401(k) either Roth or pre-tax.
+const splitFromType = (person) =>
+	person.rothShare === undefined && person.kType === 'roth' ? { ...person, rothShare: 100 } : person;
 // Rebuild a plan from known fields only, so nothing unexpected gets past this point.
 function cleanState(raw) {
 	const obj = (v) => (v && typeof v === 'object' ? v : {});
@@ -1645,7 +1670,7 @@ function cleanState(raw) {
 		budget: Array.isArray(saved.budget)
 			? saved.budget.slice(0, MAX_CATEGORIES).map((item) => group({ group: 'needs', name: '', amount: 0 }, item))
 			: budget,
-		persons: persons.map((p, i) => group(p, savedPersons[i]))
+		persons: persons.map((p, i) => group(p, splitFromType(obj(savedPersons[i]))))
 	};
 }
 
@@ -1729,6 +1754,15 @@ function setContribution(s, person, key, kind, value = 0) {
 		key,
 		a.limit > 0 && atTop ? MAXED : cleanValue(RULES[key], pct, 0)
 	);
+}
+
+// Move 401(k) money between pre-tax and Roth. The total stays the same.
+// kind: 'share' (percent that is Roth), or 'trad' or 'roth' (yearly dollars for that side).
+function setSplit(s, person, kind, value) {
+	const { k, rothShare } = compute(s).people[person];
+	if (!(k > 0)) return s;
+	const share = { share: value, roth: (value / k) * 100, trad: (1 - value / k) * 100 }[kind];
+	return change(s, person, 'rothShare', cleanValue(RULES.rothShare, share, rothShare));
 }
 
 // Fill accounts in priority order while annual take-home stays at or above the floor:
@@ -1909,11 +1943,11 @@ function projectSavings(s, r) {
 
 // Tax saved this year by making the same 401(k) contributions traditional instead of Roth. Null without contributions.
 function traditionalSavings(s) {
-	const as = (kType) => compute({ ...s, persons: s.persons.map((p) => ({ ...p, kType })) });
-	const traditional = as('trad'),
+	const as = (rothShare) => compute({ ...s, persons: s.persons.map((p) => ({ ...p, rothShare })) });
+	const traditional = as(0),
 		amount = traditional.people.reduce((total, p) => total + p.kTrad, 0);
 	if (amount < 1) return null;
-	const saved = as('roth').taxes - traditional.taxes;
+	const saved = as(100).taxes - traditional.taxes;
 	return { amount, saved, rate: (saved / amount) * 100 };
 }
 
@@ -1975,6 +2009,7 @@ const cell = (value) => {
 	const text = typeof value === 'number' ? value.toFixed(2) : /^\s*[=+\-@]/.test(value) ? "'" + value : value;
 	return `"${text.replaceAll('"', '""')}"`;
 };
+const total = (r, key) => r.people.reduce((sum, p) => sum + p[key], 0);
 function toSpreadsheet(s) {
 	const r = compute(s);
 	const row = (section, name, yearly) => [section, name, yearly / 12, yearly];
@@ -1985,7 +2020,8 @@ function toSpreadsheet(s) {
 		row('Taxes', 'Social Security and Medicare', r.fica),
 		row('Taxes', 'State income tax', r.state),
 		row('Taxes', 'State paid leave', r.programs),
-		row('Saved from pay', '401(k)', r.k),
+		row('Saved from pay', 'Pre-tax 401(k)', total(r, 'kTrad')),
+		row('Saved from pay', 'Roth 401(k)', total(r, 'kRoth')),
 		row('Saved from pay', 'After-tax 401(k)', r.after),
 		row('Saved from pay', 'IRA', r.ira),
 		row('Saved from pay', 'HSA', r.hsa),
@@ -2001,9 +2037,10 @@ function toSpreadsheet(s) {
 
 // Keeps a plan in this browser, but only once someone ticks "Remember my numbers".
 
-const KEY = 'meowney-plan';
-// Older copies save here. They drop settings they don't know, so they must not share a key with this one.
-const OLD_KEY = 'paycheck-planner-v1';
+const KEY = 'meowney-plan-2';
+// Older copies save here, newest first. They drop settings they don't know, so they must not share a key with this one.
+const OLD_KEYS = ['meowney-plan', 'paycheck-planner-v1'];
+const forgetOld = () => OLD_KEYS.forEach((key) => localStorage.removeItem(key));
 
 // Same results as fromFile. Also reads plans saved before they used the export format.
 function readSaved(text) {
@@ -2019,7 +2056,7 @@ function readSaved(text) {
 // Null when nothing is saved or the browser doesn't allow storage.
 function loadPlan() {
 	try {
-		const text = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
+		const text = [KEY, ...OLD_KEYS].map((key) => localStorage.getItem(key)).find((saved) => saved !== null) ?? null;
 		return text === null ? null : readSaved(text);
 	} catch {
 		return null;
@@ -2029,7 +2066,7 @@ function loadPlan() {
 function savePlan(s) {
 	try {
 		localStorage.setItem(KEY, toFile(s));
-		localStorage.removeItem(OLD_KEY);
+		forgetOld();
 		return true;
 	} catch {
 		return false;
@@ -2038,7 +2075,7 @@ function savePlan(s) {
 function forgetPlan() {
 	try {
 		localStorage.removeItem(KEY);
-		localStorage.removeItem(OLD_KEY);
+		forgetOld();
 	} catch {}
 }
 // Runs when another tab saves or forgets the plan.
@@ -2200,9 +2237,14 @@ $('people').innerHTML = [0, 1]
 		(i) => `<div class="person" id="person${i}">
   <h3 class="who" style="margin:${i ? 22 : 0}px 0 10px">${i ? 'Spouse' : 'You'}</h3>
   <div class="contrib">
-    <div class="top"><h3>401(k)</h3><select data-p="${i}" data-k="kType" aria-label="401(k) type"><option value="trad">Traditional (pre-tax)</option><option value="roth">Roth (after tax)</option></select></div>
+    <h3>401(k)</h3>
     <label class="check" style="margin:6px 0"><input type="checkbox" data-p="${i}" data-k="plan">I have a 401(k) or 403(b) at work</label>
     <div id="k${i}">${pair(i, 'kPct', '401(k)')}<small id="kInfo${i}"></small>
+    <div class="split" role="group" aria-label="Pre-tax and Roth split">
+      <label>Pre-tax, $ a year<input type="number" min="0" step="100" data-p="${i}" data-split="trad"></label>
+      <input type="range" min="0" max="100" step="1" data-p="${i}" data-split="share" aria-label="Percent of your 401(k) that is Roth">
+      <label>Roth, $ a year<input type="number" min="0" step="100" data-p="${i}" data-split="roth"></label>
+    </div><small id="splitInfo${i}"></small>
     <div class="grid match" style="margin-top:10px"><label>Employer matches, %<input type="number" min="0" max="200" step="5" data-p="${i}" data-k="matchRate"></label><label>…on up to this % of pay<input type="number" min="0" max="100" step="0.5" data-p="${i}" data-k="matchUpTo"></label></div>
     <small>Your employer's match is in your benefits information. The starting values are only an example.</small>
     <label class="check" style="margin:12px 0 0"><input type="checkbox" data-p="${i}" data-k="afterTax">My plan allows after-tax contributions with Roth conversion ("mega backdoor Roth")</label>
@@ -2303,6 +2345,20 @@ function render({ save = true } = {}) {
 		$('balance' + i).hidden = p.iraType !== 'backdoor';
 		$('kInfo' + i).textContent =
 			amountLine(p.k, p.kLimit) + (p.match > 0 ? ` Your employer adds ${usd(p.match)} a year.` : '');
+		const split = {
+			trad: Math.round(p.kTrad),
+			roth: Math.round(p.kRoth),
+			share: Math.round((p.kRoth / p.k) * 100) || 0
+		};
+		document.querySelectorAll(`[data-p="${i}"][data-split]`).forEach((el) => {
+			el.disabled = !(p.k > 0);
+			setValue(el, split[el.dataset.split]);
+		});
+		const ofPay = (x) => +((x / p.salary) * 100).toFixed(1) + '%';
+		$('splitInfo' + i).textContent =
+			p.k > 0
+				? `That's ${ofPay(p.kTrad)} of pay pre-tax and ${ofPay(p.kRoth)} Roth. They share one limit. Pre-tax lowers your taxes now, and Roth is tax-free in retirement.`
+				: 'Put money in your 401(k) to split it between pre-tax and Roth.';
 		$('iraInfo' + i).textContent =
 			p.rothLimit <= 0 && p.iraType === 'roth' && r.gross > 0
 				? 'Your income is too high to put money directly into a Roth IRA. Choose Backdoor Roth to see the workaround.'
@@ -2354,7 +2410,8 @@ function render({ save = true } = {}) {
 			r.saved,
 			'save',
 			[
-				['401(k)', r.k],
+				['Pre-tax 401(k)', r.people.reduce((sum, p) => sum + p.kTrad, 0)],
+				['Roth 401(k)', r.people.reduce((sum, p) => sum + p.kRoth, 0)],
 				['After-tax 401(k)', r.after],
 				['IRA', r.ira],
 				['HSA', r.hsa]
@@ -2518,7 +2575,7 @@ function render({ save = true } = {}) {
 			notes.push(
 				`Backdoor Roth: ${usd(p.converted)} of the ${usd(p.ira)} you convert is taxed, because of the pre-tax money already in your IRAs. Moving that money into a 401(k) first can avoid this.`
 			);
-		if (p.forcedRoth > 0 && p.kType === 'trad')
+		if (p.kRoth > (p.k * p.rothShare) / 100 + 1)
 			notes.push(
 				`${usd(p.forcedRoth)} of the 401(k) is catch-up money that must go in as Roth, because pay is over ${usd(Y.rothCatchupWage)}.`
 			);
@@ -2615,7 +2672,7 @@ function updateWithUndo(next, noteId, html) {
 
 document.addEventListener('input', (e) => {
 	const el = e.target,
-		{ k: key, pct, amt } = el.dataset,
+		{ k: key, pct, amt, split } = el.dataset,
 		person = el.dataset.p === undefined ? null : +el.dataset.p;
 	if (pct || amt)
 		return update(
@@ -2627,6 +2684,7 @@ document.addEventListener('input', (e) => {
 				parseNumber(el.value)
 			)
 		);
+	if (split) return update(setSplit(S, person, split, parseNumber(el.value)));
 	const budgeted = budgetInput(S, el);
 	if (budgeted) return update(budgeted);
 	if (!key) return;

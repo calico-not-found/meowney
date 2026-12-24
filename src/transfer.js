@@ -40,6 +40,7 @@ const cell = (value) => {
 	const text = typeof value === 'number' ? value.toFixed(2) : /^\s*[=+\-@]/.test(value) ? "'" + value : value;
 	return `"${text.replaceAll('"', '""')}"`;
 };
+const total = (r, key) => r.people.reduce((sum, p) => sum + p[key], 0);
 export function toSpreadsheet(s) {
 	const r = compute(s);
 	const row = (section, name, yearly) => [section, name, yearly / 12, yearly];
@@ -50,7 +51,8 @@ export function toSpreadsheet(s) {
 		row('Taxes', 'Social Security and Medicare', r.fica),
 		row('Taxes', 'State income tax', r.state),
 		row('Taxes', 'State paid leave', r.programs),
-		row('Saved from pay', '401(k)', r.k),
+		row('Saved from pay', 'Pre-tax 401(k)', total(r, 'kTrad')),
+		row('Saved from pay', 'Roth 401(k)', total(r, 'kRoth')),
 		row('Saved from pay', 'After-tax 401(k)', r.after),
 		row('Saved from pay', 'IRA', r.ira),
 		row('Saved from pay', 'HSA', r.hsa),

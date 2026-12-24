@@ -38,7 +38,7 @@ export function randomPlan({ next, pick }) {
 		age: pick([25, 50, 55, 61, 65, 70]),
 		plan: next() < 0.8,
 		kPct: 100 * next(),
-		kType: pick(['trad', 'roth']),
+		rothShare: pick([0, 40, 100]),
 		matchRate: pick([0, 50, 100]),
 		matchUpTo: pick([0, 4, 6]),
 		afterTax: next() < 0.3,

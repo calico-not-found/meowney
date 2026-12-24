@@ -42,7 +42,7 @@ test('no 401(k) money or match without a plan at work', () => {
 });
 
 test('Roth 401(k) money is taxed now, traditional is not', () => {
-	near(run({}, { kPct: 10, kType: 'roth' }).federal, run().federal);
+	near(run({}, { kPct: 10, rothShare: 100 }).federal, run().federal);
 	near(run().federal - run({}, { kPct: 10 }).federal, 2200);
 });
 
@@ -88,7 +88,7 @@ test('Roth IRA phase-out: edges, midpoint, rounding and the $200 floor', () => {
 test('pre-tax savings reopen Roth IRA room; Roth 401(k) money does not', () => {
 	assert.equal(me({}, { salary: 180000 }).rothLimit, 0);
 	assert.equal(me({}, { salary: 180000, kPct: 100 }).rothLimit, 7500);
-	assert.equal(me({}, { salary: 180000, kPct: 100, kType: 'roth' }).rothLimit, 0);
+	assert.equal(me({}, { salary: 180000, kPct: 100, rothShare: 100 }).rothLimit, 0);
 });
 
 test('traditional IRA deduction depends on workplace plans', () => {
@@ -214,4 +214,29 @@ test('HSA money from a bank account saves income tax but not payroll tax', () =>
 	const couple = (hsaPct) =>
 		run({ status: 'mfj', hsaCover: 'family', hsaSpouse: true, hsaPct }, { age: 55 }, { age: 55 });
 	near(couple(0).fica - couple(100).fica, 765, 0.01, "the spouse's $1,000 isn't from this paycheck");
+});
+
+test('401(k) money can be split between pre-tax and Roth, and only pre-tax lowers tax', () => {
+	const s = E.setSplit(plan({}, { kPct: 10, matchRate: 50, matchUpTo: 6 }), 0, 'roth', 4000);
+	const r = E.compute(s),
+		[me] = r.people;
+	near(me.kRoth, 4000);
+	near(me.kTrad, 6000);
+	near(me.k, 10000);
+	near(me.match, 3000);
+	near(r.federal, run({}, { kPct: 6 }).federal);
+	near(E.compute(E.setSplit(s, 0, 'trad', 2500)).people[0].kRoth, 7500);
+	near(E.compute(E.setSplit(s, 0, 'share', 25)).people[0].kRoth, 2500);
+	assert.equal(E.setSplit(s, 0, 'roth', 1e9).persons[0].rothShare, 100, 'one side cannot be more than the total');
+	const more = E.compute(E.setContribution(s, 0, 'kPct', 'percent', 20)).people[0];
+	near(more.kRoth, 8000, 0.01, 'the split holds when the total changes');
+	const empty = plan();
+	assert.equal(E.setSplit(empty, 0, 'roth', 500), empty);
+});
+
+test('Roth money already in the split counts toward a required Roth catch-up', () => {
+	const roth = (rothShare) => run({}, { salary: 300000, age: 50, kPct: 100, rothShare }).people[0].kRoth;
+	near(roth(0), 8500);
+	near(roth(10), 8500);
+	near(roth(50), 17000);
 });

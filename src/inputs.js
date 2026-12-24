@@ -42,7 +42,7 @@ export const DEFAULTS = {
 			age: 30,
 			plan: true,
 			kPct: 10,
-			kType: 'trad',
+			rothShare: 0,
 			matchRate: 50,
 			matchUpTo: 6,
 			afterTax: false,
@@ -56,7 +56,7 @@ export const DEFAULTS = {
 			age: 30,
 			plan: false,
 			kPct: 0,
-			kType: 'trad',
+			rothShare: 0,
 			matchRate: 0,
 			matchUpTo: 0,
 			afterTax: false,
@@ -77,7 +77,6 @@ export const RULES = {
 	status: { choices: ['single', 'mfj', 'mfs', 'hoh'] },
 	state: { choices: Object.keys(STATES[YEARS[0]]) },
 	hsaCover: { choices: ['none', 'self', 'family'] },
-	kType: { choices: ['trad', 'roth'] },
 	iraType: { choices: ['trad', 'roth', 'backdoor'] },
 	kids: { min: 0, max: 12, whole: true },
 	age: { min: 16, max: 100, whole: true },
@@ -101,6 +100,8 @@ export const RULES = {
 	hsaVia: { choices: ['paycheck', 'bank'] },
 	hsaSpouse: { flag: true },
 	kPct: percent,
+	// Percent of the 401(k) money that goes in as Roth. The rest is pre-tax.
+	rothShare: percent,
 	afterPct: percent,
 	iraPct: percent,
 	matchUpTo: percent,
@@ -137,6 +138,9 @@ export function parseNumber(text) {
 // Earlier versions had every state. Those plans now use 'other', where people enter their own rate.
 export const droppedState = (raw) =>
 	/^[A-Z]{2}$/.test(raw?.state) && !RULES.state.choices.includes(raw.state) ? raw.state : null;
+// Earlier versions made the whole 401(k) either Roth or pre-tax.
+const splitFromType = (person) =>
+	person.rothShare === undefined && person.kType === 'roth' ? { ...person, rothShare: 100 } : person;
 // Rebuild a plan from known fields only, so nothing unexpected gets past this point.
 export function cleanState(raw) {
 	const obj = (v) => (v && typeof v === 'object' ? v : {});
@@ -156,7 +160,7 @@ export function cleanState(raw) {
 		budget: Array.isArray(saved.budget)
 			? saved.budget.slice(0, MAX_CATEGORIES).map((item) => group({ group: 'needs', name: '', amount: 0 }, item))
 			: budget,
-		persons: persons.map((p, i) => group(p, savedPersons[i]))
+		persons: persons.map((p, i) => group(p, splitFromType(obj(savedPersons[i]))))
 	};
 }
 

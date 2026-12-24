@@ -551,6 +551,26 @@ li {
 	border-radius: 0;
 	flex: none;
 }
+.split {
+	display: grid;
+	grid-template-columns: 110px minmax(0, 1fr) 110px;
+	gap: 12px;
+	align-items: end;
+	margin-top: 12px;
+}
+.split input[type='range'] {
+	margin-bottom: 10px;
+}
+@media (max-width: 560px) {
+	.split {
+		grid-template-columns: 1fr 1fr;
+	}
+	.split input[type='range'] {
+		grid-row: 2;
+		grid-column: 1 / -1;
+		margin: 0;
+	}
+}
 #restToSavings {
 	display: block;
 	margin-top: 10px;

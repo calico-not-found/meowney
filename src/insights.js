@@ -21,11 +21,11 @@ export function projectSavings(s, r) {
 
 // Tax saved this year by making the same 401(k) contributions traditional instead of Roth. Null without contributions.
 export function traditionalSavings(s) {
-	const as = (kType) => compute({ ...s, persons: s.persons.map((p) => ({ ...p, kType })) });
-	const traditional = as('trad'),
+	const as = (rothShare) => compute({ ...s, persons: s.persons.map((p) => ({ ...p, rothShare })) });
+	const traditional = as(0),
 		amount = traditional.people.reduce((total, p) => total + p.kTrad, 0);
 	if (amount < 1) return null;
-	const saved = as('roth').taxes - traditional.taxes;
+	const saved = as(100).taxes - traditional.taxes;
 	return { amount, saved, rate: (saved / amount) * 100 };
 }
 

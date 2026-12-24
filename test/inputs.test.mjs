@@ -179,3 +179,9 @@ test('children start as under 13 until corrected', () => {
 		[2, 1]
 	);
 });
+
+test('plans from before the split keep their 401(k) type', () => {
+	const shares = (...persons) => E.cleanState({ persons }).persons.map((p) => p.rothShare);
+	assert.deepEqual(shares({ kType: 'roth' }, { kType: 'trad' }), [100, 0]);
+	assert.deepEqual(shares({ kType: 'roth', rothShare: 30 }, null), [30, 0]);
+});
