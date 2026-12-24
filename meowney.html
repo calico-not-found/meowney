@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-FZrXn/1GsJGL+sbnVYd0xzp7RsrmLaeM5HwMWGE9ByY='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-IrYgCO4cVzrIk4TRMAIgXkvTmdSWdukR+ogT9El1BsE='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -490,6 +490,14 @@ tr.total td {
 	gap: 10px;
 	align-items: end;
 }
+.choice {
+	margin-top: 14px;
+	padding-top: 14px;
+	border-top: 1px solid var(--line);
+}
+.choice .actions {
+	margin-top: 10px;
+}
 .actions > div {
 	flex: 1 1 170px;
 }
@@ -746,17 +754,31 @@ details[open] > summary .peek {
 				</details>
 
 				<section class="card">
-					<h2>Fill my accounts for me</h2>
-					<div class="actions">
-						<div>
-							<label>Take-home I need each month, $<input type="number" min="0" step="100" data-k="floor" /></label>
+					<h2>Set my contributions for me</h2>
+					<small>Optional. This changes the contributions below, and you can undo it. No real money moves.</small>
+					<div class="choice">
+						<h3>Keep enough to live on</h3>
+						<small>Enter the least you need each month. Whatever is left goes into your retirement accounts.</small>
+						<div class="actions">
+							<div>
+								<label
+									>Least I can live on each month, $<input type="number" min="0" step="100" data-k="floor"
+								/></label>
+							</div>
+							<button class="main" id="fit"></button>
 						</div>
-						<button class="main" id="fit">Save as much as I can</button>
-						<button id="max">Max out everything</button>
 					</div>
-					<small style="margin-top: 8px"
-						>Fills in this order: employer match, HSA, IRA, the rest of the 401(k), then after-tax 401(k). It stops when
-						your take-home reaches the amount you need.</small
+					<div class="choice">
+						<h3>Or put in the most allowed</h3>
+						<small
+							>Fills every account to its limit and ignores the amount above. Check that you can live on what's
+							left.</small
+						>
+						<div class="actions"><button id="max">Max out everything</button></div>
+					</div>
+					<small style="margin-top: 12px"
+						>Accounts fill in this order: employer match, HSA, IRA, the rest of the 401(k), then after-tax
+						401(k).</small
 					>
 					<div id="fitMsg" role="status"></div>
 				</section>
@@ -824,7 +846,7 @@ details[open] > summary .peek {
 					<summary>Monthly budget <span class="num peek" id="budgetPeek"></span></summary>
 					<div class="top">
 						<div class="budget-left num" id="budgetLeft"></div>
-						<button id="budgetToFloor">Use as the take-home I need</button>
+						<button id="budgetToFloor">Use as the least I can live on</button>
 					</div>
 					<p class="mute" id="budgetSub"></p>
 					<details id="stepsCard">
@@ -2427,6 +2449,7 @@ function renderSteps(r) {
 
 function renderOutlook(r) {
 	const p = projectSavings(S, r);
+	$('fit').textContent = `Keep ${usd(S.floor)}, save the rest`;
 	$('growthTotal').textContent = usd(p.total);
 	$('growthPeek').textContent = `${usd(p.total)} by ${S.retireAge}`;
 	$('growthSub').textContent =
@@ -2524,7 +2547,7 @@ document.addEventListener('click', (e) => {
 		showNote(
 			'budgetMsg',
 			'good',
-			`"Take-home I need" is now ${usd(S.floor)}. Use "Save as much as I can" to put the rest to work.`
+			`"Least I can live on" is now ${usd(S.floor)}. Click "${$('fit').textContent}" near the top to put the rest into retirement.`
 		);
 	if (e.target.dataset.undo !== undefined) undo?.();
 });
@@ -2537,7 +2560,7 @@ function fit(floor) {
 	updateWithUndo(
 		state,
 		'fitMsg',
-		`${isFull(r) ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`
+		`${isFull(r) ? 'Every account is maxed out.' : 'Your contributions are set.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`
 	);
 }
 $('fit').onclick = () => fit(S.floor);

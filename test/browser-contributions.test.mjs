@@ -115,3 +115,11 @@ ui('HSA questions appear when they matter and change the limit', async () => {
 	await choose('[data-k="hsaVia"]', 'bank');
 	assert.match(await text('hsaInfo'), /not Social Security/);
 });
+
+ui('the fill button names the amount it keeps, then keeps it', async () => {
+	await type('[data-k="floor"]', '4000');
+	assert.equal(await text('fit'), 'Keep $4,000, save the rest');
+	await click('#fit');
+	assert.equal(await text('hero'), '$4,000');
+	assert.match(await text('fitMsg'), /keep \$4,000 a month/);
+});

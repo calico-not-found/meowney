@@ -79,17 +79,31 @@
 				</details>
 
 				<section class="card">
-					<h2>Fill my accounts for me</h2>
-					<div class="actions">
-						<div>
-							<label>Take-home I need each month, $<input type="number" min="0" step="100" data-k="floor" /></label>
+					<h2>Set my contributions for me</h2>
+					<small>Optional. This changes the contributions below, and you can undo it. No real money moves.</small>
+					<div class="choice">
+						<h3>Keep enough to live on</h3>
+						<small>Enter the least you need each month. Whatever is left goes into your retirement accounts.</small>
+						<div class="actions">
+							<div>
+								<label
+									>Least I can live on each month, $<input type="number" min="0" step="100" data-k="floor"
+								/></label>
+							</div>
+							<button class="main" id="fit"></button>
 						</div>
-						<button class="main" id="fit">Save as much as I can</button>
-						<button id="max">Max out everything</button>
 					</div>
-					<small style="margin-top: 8px"
-						>Fills in this order: employer match, HSA, IRA, the rest of the 401(k), then after-tax 401(k). It stops when
-						your take-home reaches the amount you need.</small
+					<div class="choice">
+						<h3>Or put in the most allowed</h3>
+						<small
+							>Fills every account to its limit and ignores the amount above. Check that you can live on what's
+							left.</small
+						>
+						<div class="actions"><button id="max">Max out everything</button></div>
+					</div>
+					<small style="margin-top: 12px"
+						>Accounts fill in this order: employer match, HSA, IRA, the rest of the 401(k), then after-tax
+						401(k).</small
 					>
 					<div id="fitMsg" role="status"></div>
 				</section>
@@ -157,7 +171,7 @@
 					<summary>Monthly budget <span class="num peek" id="budgetPeek"></span></summary>
 					<div class="top">
 						<div class="budget-left num" id="budgetLeft"></div>
-						<button id="budgetToFloor">Use as the take-home I need</button>
+						<button id="budgetToFloor">Use as the least I can live on</button>
 					</div>
 					<p class="mute" id="budgetSub"></p>
 					<details id="stepsCard">

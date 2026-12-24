@@ -406,6 +406,7 @@ function renderSteps(r) {
 
 function renderOutlook(r) {
 	const p = projectSavings(S, r);
+	$('fit').textContent = `Keep ${usd(S.floor)}, save the rest`;
 	$('growthTotal').textContent = usd(p.total);
 	$('growthPeek').textContent = `${usd(p.total)} by ${S.retireAge}`;
 	$('growthSub').textContent =
@@ -503,7 +504,7 @@ document.addEventListener('click', (e) => {
 		showNote(
 			'budgetMsg',
 			'good',
-			`"Take-home I need" is now ${usd(S.floor)}. Use "Save as much as I can" to put the rest to work.`
+			`"Least I can live on" is now ${usd(S.floor)}. Click "${$('fit').textContent}" near the top to put the rest into retirement.`
 		);
 	if (e.target.dataset.undo !== undefined) undo?.();
 });
@@ -516,7 +517,7 @@ function fit(floor) {
 	updateWithUndo(
 		state,
 		'fitMsg',
-		`${isFull(r) ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`
+		`${isFull(r) ? 'Every account is maxed out.' : 'Your contributions are set.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`
 	);
 }
 $('fit').onclick = () => fit(S.floor);

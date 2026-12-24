@@ -24,7 +24,7 @@ There's no server to start. The repo is private, so cloning needs a GitHub accou
 
 - Works out federal, state and payroll taxes for each supported year
 - Shows contribution limits for your age and income, including backdoor and mega backdoor Roth
-- Fills accounts in a sensible order while keeping the take-home you need
+- Fills accounts in a sensible order while leaving you enough to live on
 - Plans a monthly budget from your take-home, after taxes and savings, with your own categories ([how it's calculated](docs/ARCHITECTURE.md#from-pay-to-budget))
 - Projects savings to retirement, and compares Roth with traditional
 - Corrects its estimate from the numbers on a paystub
