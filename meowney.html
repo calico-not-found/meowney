@@ -30,7 +30,7 @@ SOFTWARE.
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-V/Rx7VO5P/HNAzo3Irndo9thT2FECggVIXkwN0Opb4k='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ea8oC0BQ81NodDsLmupeppEQcZ4Wd0PjaJpzhFtw094='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -2776,6 +2776,14 @@ document.addEventListener('input', (e) => {
 		fieldNote(el, 'Your paystub correction no longer applies, so taxes are estimated again.');
 	}
 });
+// Browsers change a focused number box when you scroll over it. Leaving the box first lets the page scroll instead.
+document.addEventListener(
+	'wheel',
+	(e) => {
+		if (e.target.type === 'number' && e.target === document.activeElement) e.target.blur();
+	},
+	{ passive: true }
+);
 // Say so when an entry had to be changed to an allowed value.
 document.addEventListener('change', (e) => {
 	const el = e.target,

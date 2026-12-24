@@ -534,6 +534,14 @@ document.addEventListener('input', (e) => {
 		fieldNote(el, 'Your paystub correction no longer applies, so taxes are estimated again.');
 	}
 });
+// Browsers change a focused number box when you scroll over it. Leaving the box first lets the page scroll instead.
+document.addEventListener(
+	'wheel',
+	(e) => {
+		if (e.target.type === 'number' && e.target === document.activeElement) e.target.blur();
+	},
+	{ passive: true }
+);
 // Say so when an entry had to be changed to an allowed value.
 document.addEventListener('change', (e) => {
 	const el = e.target,

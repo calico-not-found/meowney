@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { at, choose, click, ev, load, size, text, type, ui, value, wait } from '../tools/chrome.mjs';
+import { at, choose, click, ev, load, send, size, text, type, ui, value, wait } from '../tools/chrome.mjs';
 
 ui('odd input never breaks the page', async () => {
 	await choose('[data-k="state"]', 'other');
@@ -199,4 +199,21 @@ ui('each state asks only what it needs', async () => {
 	assert.equal(await shown(), 'statePctRow,statePctHint');
 	await type('[data-k="statePct"]', '4');
 	assert.match(await text('flow'), /State income tax\$[1-9]/);
+});
+
+ui('scrolling over a number box or slider moves the page and never changes the number', async () => {
+	const boxes = ['[data-k="salary"]', '[data-split="trad"]', '[data-pct="kPct"][type=range]', '[data-total="needs"]'];
+	for (const box of boxes) {
+		await click(box);
+		const before = await value(box);
+		const { x, y, top } = JSON.parse(
+			await ev(
+				`(() => { const b = document.querySelector('${box}').getBoundingClientRect(); return JSON.stringify({ x: b.x + b.width / 2, y: b.y + b.height / 2, top: scrollY }); })()`
+			)
+		);
+		await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: 60 });
+		await wait(250);
+		assert.equal(await value(box), before, box);
+		assert.notEqual(await ev('scrollY'), top, box + ' still scrolls the page');
+	}
 });
