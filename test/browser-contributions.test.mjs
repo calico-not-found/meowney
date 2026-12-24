@@ -143,21 +143,28 @@ ui('FSA amounts lower take-home, stop at the limit and warn about an HSA', async
 	);
 });
 
-ui('pre-tax and Roth 401(k) amounts trade off within one total', async () => {
+ui('pre-tax and Roth 401(k) can be typed as percent or dollars, or moved with the slider', async () => {
 	const split = (kind) => at('split', kind);
-	const amounts = async () => [+(await value(split('trad'))), +(await value(split('roth')))];
-	assert.deepEqual(await amounts(), [8500, 0]);
+	const shown = async () => {
+		const values = [];
+		for (const kind of ['tradPct', 'trad', 'rothPct', 'roth']) values.push(+(await value(split(kind))));
+		return values;
+	};
+	assert.deepEqual(await shown(), [10, 8500, 0, 0]);
 	const before = await text('hero');
-	await type(split('roth'), '3500');
-	assert.deepEqual(await amounts(), [5000, 3500]);
+	await type(split('tradPct'), '6');
+	await type(split('rothPct'), '4');
+	assert.deepEqual(await shown(), [6, 5100, 4, 3400]);
 	assert.equal(await dollars('kPct'), 8500);
 	assert.notEqual(await text('hero'), before);
-	await type(split('trad'), '8500');
-	assert.deepEqual(await amounts(), [8500, 0]);
-	assert.equal(await text('hero'), before);
+	await type(split('roth'), '4250');
+	assert.deepEqual(await shown(), [6, 5100, 5, 4250]);
+	assert.equal(await dollars('kPct'), 9350);
 	await click(split('share'));
-	const [trad, roth] = await amounts();
-	assert.ok(Math.abs(trad - 4250) <= 200 && trad + roth === 8500, `slider gave ${trad} and ${roth}`);
+	const [, trad, , roth] = await shown();
+	assert.ok(Math.abs(trad - 4675) <= 200 && Math.abs(trad + roth - 9350) <= 1, `slider gave ${trad} and ${roth}`);
 	await type(at('amt', 'kPct'), '0');
-	assert.equal(await ev(`document.querySelector('${split('roth')}').disabled`), true);
+	assert.equal(await ev(`document.querySelector('${split('share')}').disabled`), true);
+	await type(split('rothPct'), '5');
+	assert.deepEqual(await shown(), [0, 0, 5, 4250]);
 });

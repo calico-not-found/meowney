@@ -45,6 +45,10 @@ const pair = (i, key, name) => {
 	const at = `data-p="${i}"`;
 	return `<div class="row"><input type="range" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay"><label><input type="number" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay">%</label><label>$<input type="number" min="0" step="100" ${at} data-amt="${key}" aria-label="${name}, dollars a year">a year</label><button ${at} data-max="${key}" aria-label="${name}, contribute the maximum">Max</button></div>`;
 };
+const side = (i, kind, name) => {
+	const at = `type="number" min="0" data-p="${i}"`;
+	return `<span>${name}</span><label><input ${at} step="0.5" data-split="${kind}Pct" aria-label="${name} 401(k), percent of pay">%</label><label>$<input ${at} step="100" data-split="${kind}" aria-label="${name} 401(k), dollars a year">a year</label>`;
+};
 $('who').innerHTML = [0, 1]
 	.map(
 		(i) => `<div id="who${i}"><h3 class="who" style="margin:0 0 8px">${i ? 'Spouse' : 'You'}</h3>
@@ -63,9 +67,8 @@ $('people').innerHTML = [0, 1]
     <label class="check" style="margin:6px 0"><input type="checkbox" data-p="${i}" data-k="plan">I have a 401(k) or 403(b) at work</label>
     <div id="k${i}">${pair(i, 'kPct', '401(k)')}<small id="kInfo${i}"></small>
     <div class="split" role="group" aria-label="Pre-tax and Roth split">
-      <label>Pre-tax, $ a year<input type="number" min="0" step="100" data-p="${i}" data-split="trad"></label>
-      <input type="range" min="0" max="100" step="1" data-p="${i}" data-split="share" aria-label="Percent of your 401(k) that is Roth">
-      <label>Roth, $ a year<input type="number" min="0" step="100" data-p="${i}" data-split="roth"></label>
+      ${side(i, 'trad', 'Pre-tax')}${side(i, 'roth', 'Roth')}
+      <input type="range" min="0" max="100" step="1" data-p="${i}" data-split="share" aria-label="Move money from pre-tax to Roth, percent that is Roth">
     </div><small id="splitInfo${i}"></small>
     <div class="grid match" style="margin-top:10px"><label>Employer matches, %<input type="number" min="0" max="200" step="5" data-p="${i}" data-k="matchRate"></label><label>…on up to this % of pay<input type="number" min="0" max="100" step="0.5" data-p="${i}" data-k="matchUpTo"></label></div>
     <small>Your employer's match is in your benefits information. The starting values are only an example.</small>
@@ -167,20 +170,20 @@ function render({ save = true } = {}) {
 		$('balance' + i).hidden = p.iraType !== 'backdoor';
 		$('kInfo' + i).textContent =
 			amountLine(p.k, p.kLimit) + (p.match > 0 ? ` Your employer adds ${usd(p.match)} a year.` : '');
+		const ofPay = (x) => (p.salary > 0 ? +((x / p.salary) * 100).toFixed(1) : 0);
 		const split = {
 			trad: Math.round(p.kTrad),
+			tradPct: ofPay(p.kTrad),
 			roth: Math.round(p.kRoth),
-			share: Math.round((p.kRoth / p.k) * 100) || 0
+			rothPct: ofPay(p.kRoth),
+			share: p.k > 0 ? Math.round((p.kRoth / p.k) * 100) : 0
 		};
 		document.querySelectorAll(`[data-p="${i}"][data-split]`).forEach((el) => {
-			el.disabled = !(p.k > 0);
+			el.disabled = !((el.type === 'range' ? p.k : p.kLimit) > 0);
 			setValue(el, split[el.dataset.split]);
 		});
-		const ofPay = (x) => +((x / p.salary) * 100).toFixed(1) + '%';
 		$('splitInfo' + i).textContent =
-			p.k > 0
-				? `That's ${ofPay(p.kTrad)} of pay pre-tax and ${ofPay(p.kRoth)} Roth. They share one limit. Pre-tax lowers your taxes now, and Roth is tax-free in retirement.`
-				: 'Put money in your 401(k) to split it between pre-tax and Roth.';
+			'Percentages are of your pay before tax. Drag to move money between the two. They share one limit. Pre-tax lowers your taxes now, and Roth is tax-free in retirement.';
 		$('iraInfo' + i).textContent =
 			p.rothLimit <= 0 && p.iraType === 'roth' && r.gross > 0
 				? 'Your income is too high to put money directly into a Roth IRA. Choose Backdoor Roth to see the workaround.'

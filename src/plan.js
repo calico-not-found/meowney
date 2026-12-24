@@ -59,13 +59,25 @@ export function setContribution(s, person, key, kind, value = 0) {
 	);
 }
 
-// Move 401(k) money between pre-tax and Roth. The total stays the same.
-// kind: 'share' (percent that is Roth), or 'trad' or 'roth' (yearly dollars for that side).
+// Set how the 401(k) is split. kind 'share' moves money between the two sides (percent that is Roth) and keeps the
+// total. The others set one side, in yearly dollars or percent of pay, and the total follows. The other side only
+// gives way when both no longer fit under the limit.
 export function setSplit(s, person, kind, value) {
-	const { k, rothShare } = compute(s).people[person];
-	if (!(k > 0)) return s;
-	const share = { share: value, roth: (value / k) * 100, trad: (1 - value / k) * 100 }[kind];
-	return change(s, person, 'rothShare', cleanValue(RULES.rothShare, share, rothShare));
+	const { k, kTrad, kRoth, kLimit, salary } = compute(s).people[person];
+	const setShare = (plan, share) =>
+		change(plan, person, 'rothShare', cleanValue(RULES.rothShare, share, s.persons[person].rothShare));
+	if (kind === 'share') return k > 0 ? setShare(s, value) : s;
+	if (!(kLimit > 0)) return s;
+
+	const isPct = kind.endsWith('Pct'),
+		isRoth = kind.startsWith('roth');
+	// The percent box shows a rounded maximum, so typing that number back means "the maximum".
+	const full = isPct && value >= +((kLimit / salary) * 100).toFixed(1);
+	const side = full ? kLimit : Math.min(kLimit, Math.max(0, isPct ? (value / 100) * salary : value)),
+		other = Math.min(isRoth ? kTrad : kRoth, kLimit - side),
+		total = side + other;
+	const next = change(s, person, 'kPct', total >= kLimit - 0.01 ? MAXED : (total / salary) * 100);
+	return total > 0 ? setShare(next, ((isRoth ? side : other) / total) * 100) : next;
 }
 
 // Fill accounts in priority order while annual take-home stays at or above the floor:

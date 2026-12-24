@@ -216,22 +216,28 @@ test('HSA money from a bank account saves income tax but not payroll tax', () =>
 	near(couple(0).fica - couple(100).fica, 765, 0.01, "the spouse's $1,000 isn't from this paycheck");
 });
 
-test('401(k) money can be split between pre-tax and Roth, and only pre-tax lowers tax', () => {
-	const s = E.setSplit(plan({}, { kPct: 10, matchRate: 50, matchUpTo: 6 }), 0, 'roth', 4000);
-	const r = E.compute(s),
-		[me] = r.people;
-	near(me.kRoth, 4000);
-	near(me.kTrad, 6000);
-	near(me.k, 10000);
-	near(me.match, 3000);
-	near(r.federal, run({}, { kPct: 6 }).federal);
-	near(E.compute(E.setSplit(s, 0, 'trad', 2500)).people[0].kRoth, 7500);
-	near(E.compute(E.setSplit(s, 0, 'share', 25)).people[0].kRoth, 2500);
-	assert.equal(E.setSplit(s, 0, 'roth', 1e9).persons[0].rothShare, 100, 'one side cannot be more than the total');
-	const more = E.compute(E.setContribution(s, 0, 'kPct', 'percent', 20)).people[0];
-	near(more.kRoth, 8000, 0.01, 'the split holds when the total changes');
-	const empty = plan();
-	assert.equal(E.setSplit(empty, 0, 'roth', 500), empty);
+test('pre-tax and Roth 401(k) are set separately, and only pre-tax lowers tax', () => {
+	const sides = (s) => {
+		const { kTrad, kRoth } = E.compute(s).people[0];
+		return [Math.round(kTrad), Math.round(kRoth)];
+	};
+	const set = (s, kind, value) => E.setSplit(s, 0, kind, value);
+	const s = set(set(plan({}, { matchRate: 50, matchUpTo: 6 }), 'tradPct', 6), 'rothPct', 4);
+	assert.deepEqual(sides(s), [6000, 4000]);
+	near(E.compute(s).people[0].match, 3000);
+	near(E.compute(s).federal, run({}, { kPct: 6 }).federal);
+	assert.deepEqual(sides(set(s, 'roth', 7500)), [6000, 7500], 'the total grows');
+	assert.deepEqual(sides(set(s, 'trad', 0)), [0, 4000]);
+	assert.deepEqual(sides(set(s, 'share', 25)), [7500, 2500], 'sliding keeps the total');
+	assert.deepEqual(sides(E.setContribution(s, 0, 'kPct', 'percent', 20)), [12000, 8000], 'the split holds');
+
+	const full = set(s, 'trad', 23500);
+	assert.deepEqual(sides(full), [23500, 2000], 'the other side gives way at the limit');
+	assert.equal(full.persons[0].kPct, E.MAXED);
+	assert.deepEqual(sides(set(s, 'roth', 1e9)), [0, 25500]);
+	assert.deepEqual(sides(set(plan({}, { salary: 90000 }), 'rothPct', 28.3)), [0, 25500], 'rounded maximum');
+	const noPlan = plan({}, { plan: false });
+	assert.equal(set(noPlan, 'roth', 500), noPlan);
 });
 
 test('Roth money already in the split counts toward a required Roth catch-up', () => {
