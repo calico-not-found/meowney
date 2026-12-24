@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-o2G0FYvYJwrG19JwBTSyBKfCzUGDlAs5tCiVP2VuDFQ='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-xBpsJxaIvlOfBuBzQ2goiWA9qEpN/K7tsXQJiYQUAwQ='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -721,7 +721,12 @@ li {
 								<option value="family">Family plan</option>
 							</select>
 						</div>
-						<div id="hsaRow"></div>
+						<div id="hsaRow">
+							<div id="hsaPair"></div>
+							<label style="margin-top: 10px"
+								>Your employer puts in, $ a year<input type="number" step="100" data-k="hsaEmployer"
+							/></label>
+						</div>
 						<small id="hsaInfo"></small>
 					</div>
 					<div class="contrib grid">
@@ -1337,7 +1342,10 @@ function compute(s) {
 	// Premiums and the HSA come out of the first person's pay.
 	const { salary, age } = earners[0];
 	const pretax = Math.min(s.pretaxMo * 12, salary);
-	const hsaLimit = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (age >= 55 ? FIXED.hsa55 : 0);
+	// Employer deposits use up the same yearly limit.
+	const hsaTotal = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (age >= 55 ? FIXED.hsa55 : 0);
+	const hsaEmployer = Math.min(s.hsaEmployer, hsaTotal);
+	const hsaLimit = hsaTotal - hsaEmployer;
 	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax);
 
 	const plans = earners.map((p) => workplacePlan(p, Y));
@@ -1361,6 +1369,7 @@ function compute(s) {
 		people,
 		hsa,
 		hsaLimit,
+		hsaEmployer,
 		pretax,
 		converted,
 		posttax: s.posttaxMo * 12,
@@ -1402,6 +1411,7 @@ const DEFAULTS = {
 	floor: 3500,
 	hsaCover: 'none',
 	hsaPct: 0,
+	hsaEmployer: 0,
 	pretaxMo: 150,
 	posttaxMo: 0,
 	retireAge: 65,
@@ -1467,6 +1477,7 @@ const RULES = {
 	nestEgg: money,
 	returnPct: { min: 0, max: 12 },
 	hsaPct: percent,
+	hsaEmployer: money,
 	kPct: percent,
 	afterPct: percent,
 	iraPct: percent,
@@ -1584,7 +1595,7 @@ function setField(s, person, key, value) {
 	const out = change(s, person, key, cleanValue(RULES[key], value, old));
 	if (key === 'state') out.localPct = out.state === 'MD' ? 3.2 : 0;
 	// A paystub correction only holds for the tax situation it was measured in.
-	if (['state', 'status', 'year', 'localPct'].includes(key) || (key === 'salary' && person === 1)) out.adj = NO_ADJ;
+	if (['state', 'status', 'year', 'localPct', 'kids', 'salary'].includes(key)) out.adj = NO_ADJ;
 	return out;
 }
 
@@ -1750,7 +1761,7 @@ function futureValue(start, yearly, rate, years) {
 function projectSavings(s, r) {
 	const age = s.persons[0].age,
 		years = Math.max(0, s.retireAge - age),
-		yearly = r.saved + r.match,
+		yearly = r.saved + r.match + r.hsaEmployer,
 		at = (n) => futureValue(s.nestEgg, yearly, s.returnPct / 100, n);
 	const total = at(years),
 		added = yearly * years;
@@ -1795,6 +1806,7 @@ const MAX_IMPORT_BYTES = 100_000;
 const toFile = (s) => JSON.stringify({ format: FORMAT, version: VERSION, plan: s }, null, 2) + '\n';
 
 // Returns { plan }, or { problem } saying why the file can't be used.
+// oldYear is set when the plan was for a tax year this version doesn't have.
 function fromFile(text) {
 	let file;
 	if (text.length > MAX_IMPORT_BYTES) return { problem: 'too-large' };
@@ -1805,7 +1817,9 @@ function fromFile(text) {
 	}
 	if (file?.format !== FORMAT || !file.plan || typeof file.plan !== 'object') return { problem: 'not-a-plan' };
 	if (file.version !== VERSION) return { problem: 'other-version' };
-	return { plan: cleanState(file.plan) };
+	const plan = cleanState(file.plan),
+		{ year } = file.plan;
+	return Number.isInteger(year) && year !== plan.year ? { plan, oldYear: year } : { plan };
 }
 
 // Quotes every cell, and stops spreadsheets from running a category name as a formula.
@@ -1843,6 +1857,50 @@ const showNote = (id, kind, html) => ($(id).innerHTML = `<div class="note ${kind
 const setValue = (el, value) => {
 	if (el !== document.activeElement || el.type === 'range') el.value = value;
 };
+
+// Keeps a plan in this browser, but only once someone ticks "Remember my numbers".
+
+const KEY = 'paycheck-planner-v1';
+
+// Same results as fromFile. Also reads plans saved before they used the export format.
+function readSaved(text) {
+	const result = fromFile(text);
+	if (result.problem !== 'not-a-plan') return result;
+	try {
+		const old = JSON.parse(text);
+		if (Array.isArray(old.persons)) return { plan: cleanState(old) };
+	} catch {}
+	return result;
+}
+
+// Null when nothing is saved or the browser doesn't allow storage.
+function loadPlan() {
+	try {
+		const text = localStorage.getItem(KEY);
+		return text === null ? null : readSaved(text);
+	} catch {
+		return null;
+	}
+}
+// False if the browser refused.
+function savePlan(s) {
+	try {
+		localStorage.setItem(KEY, toFile(s));
+		return true;
+	} catch {
+		return false;
+	}
+}
+function forgetPlan() {
+	try {
+		localStorage.removeItem(KEY);
+	} catch {}
+}
+// Runs when another tab saves or forgets the plan.
+const onOtherTab = (react) =>
+	window.addEventListener('storage', (e) => {
+		if (e.key === KEY || e.key === null) react(e.newValue ? readSaved(e.newValue) : null);
+	});
 
 // Draws the budget and reports edits. Category names are typed by people, so they are only ever set as values.
 
@@ -1916,17 +1974,15 @@ function budgetClick(s, r, el) {
 
 // Connects the page to the plan. The only file that touches the DOM or storage.
 
-const KEY = 'paycheck-planner-v1';
-let S = cleanState(DEFAULTS),
-	remember = false;
-try {
-	const saved = localStorage.getItem(KEY);
-	if (saved) {
-		S = cleanState(JSON.parse(saved));
-		remember = true;
-	}
-} catch {}
+const saved = loadPlan();
+let S = saved?.plan ?? cleanState(DEFAULTS),
+	remember = Boolean(saved?.plan);
 $('remember').checked = remember;
+const oldYearNote = ({ oldYear }) =>
+	oldYear ? ` It was for ${oldYear}, which this version doesn't have, so check the tax year.` : '';
+if (saved?.problem)
+	showNote('resetMsg', 'warn', "Your saved numbers couldn't be read, so this is the starting example.");
+else if (saved?.oldYear) showNote('resetMsg', 'warn', 'Your saved plan is loaded.' + oldYearNote(saved));
 
 document.querySelector('[data-k="year"]').innerHTML = [...RULES.year.choices]
 	.reverse()
@@ -1964,7 +2020,7 @@ $('people').innerHTML = [0, 1]
 	)
 	.join('');
 
-$('hsaRow').innerHTML = pair(0, 'hsaPct', 'HSA');
+$('hsaPair').innerHTML = pair(0, 'hsaPct', 'HSA');
 
 const IRA_NAMES = { roth: 'Roth IRA', trad: 'Traditional IRA', backdoor: 'Backdoor Roth IRA' };
 const LOCAL = {
@@ -1995,9 +2051,10 @@ function render() {
 		Y = FED[S.year],
 		joint = S.status === 'mfj',
 		m = (x) => x / 12;
-	try {
-		remember ? localStorage.setItem(KEY, JSON.stringify(S)) : localStorage.removeItem(KEY);
-	} catch {}
+	if (remember && !savePlan(S)) {
+		remember = $('remember').checked = false;
+		showNote('resetMsg', 'warn', "This browser didn't let Meowney save your numbers. Use Export plan to keep them.");
+	}
 
 	document.querySelectorAll('[data-k]').forEach((el) => {
 		const v = holder(el)[el.dataset.k];
@@ -2057,7 +2114,10 @@ function render() {
 	$('hsaInfo').textContent =
 		S.hsaCover === 'none'
 			? 'You need a high-deductible health plan to use an HSA. If you have one, choose your coverage.'
-			: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.';
+			: (r.hsaEmployer > 0 && r.hsaLimit < 1
+					? 'Your employer already fills the yearly limit.'
+					: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.') +
+				(S.persons[0].age >= 65 ? " You can't add to an HSA once you enroll in Medicare." : '');
 
 	renderBudget(S, r);
 	renderOutlook(r);
@@ -2414,10 +2474,12 @@ $('importFile').onchange = async (e) => {
 	const result = file.size > MAX_IMPORT_BYTES ? { problem: 'too-large' } : fromFile(await file.text());
 	e.target.value = ''; // so choosing the same file again still counts as a change
 	if (result.problem) return showNote('transferMsg', 'warn', IMPORT_PROBLEMS[result.problem]);
-	updateWithUndo(result.plan, 'transferMsg', 'Your plan is loaded.');
+	updateWithUndo(result.plan, 'transferMsg', 'Your plan is loaded.' + oldYearNote(result));
 };
 $('remember').onchange = (e) => {
 	remember = e.target.checked;
+	clearMsg('resetMsg');
+	if (!remember) forgetPlan();
 	render();
 };
 $('reset').onclick = () => {
@@ -2425,8 +2487,16 @@ $('reset').onclick = () => {
 	clearMsg('stubMsg', 'budgetMsg');
 	updateWithUndo(cleanState(DEFAULTS), 'resetMsg', 'Everything is back to the starting example.');
 	remember = $('remember').checked = false;
-	render();
+	forgetPlan();
 };
+// Two open tabs: follow the other one's changes, so neither overwrites or deletes what it saved.
+onOtherTab((change) => {
+	if (!remember) return;
+	if (change?.plan) S = change.plan;
+	else remember = $('remember').checked = false;
+	undo = null;
+	render();
+});
 // On phones, keep the result in view once the main one scrolls away.
 new IntersectionObserver(([entry]) => $('peek').classList.toggle('show', !entry.isIntersecting)).observe($('hero'));
 $('peek').onclick = () => $('hero').scrollIntoView({ block: 'center' });

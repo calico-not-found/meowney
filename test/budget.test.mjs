@@ -140,3 +140,17 @@ test('spreadsheet rows add up to pay before tax', () => {
 		near(parts, pay, 0.1);
 	}
 });
+
+test('a plan for a year this version does not have says so', () => {
+	const old = JSON.parse(E.toFile(plan()));
+	old.plan.year = 2019;
+	const { plan: s, oldYear } = E.fromFile(JSON.stringify(old));
+	assert.deepEqual([oldYear, s.year], [2019, E.DEFAULTS.year]);
+});
+
+test('saved plans load from the current and the older format, and nothing else', () => {
+	const s = E.cleanState(plan({ state: 'NY' }));
+	assert.deepEqual(E.readSaved(E.toFile(s)), { plan: s });
+	assert.deepEqual(E.readSaved(JSON.stringify(s)), { plan: s });
+	for (const text of ['', '{', 'null', '{"a":1}']) assert.equal(E.readSaved(text).problem, 'not-a-plan', text);
+});

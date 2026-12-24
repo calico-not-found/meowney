@@ -26,7 +26,7 @@ It gives estimates, not tax advice.
 
 ## Your numbers stay with you
 
-The page can't send anything over the network. It saves your numbers in the browser only if you tick "Remember my numbers". Saved numbers and exported files aren't encrypted.
+Meowney never sends your numbers anywhere, and its security policy blocks network requests. It saves your numbers in the browser only if you tick "Remember my numbers". Saved numbers and exported files aren't encrypted.
 
 ## Change it
 

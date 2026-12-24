@@ -38,7 +38,7 @@ export function setField(s, person, key, value) {
 	const out = change(s, person, key, cleanValue(RULES[key], value, old));
 	if (key === 'state') out.localPct = out.state === 'MD' ? 3.2 : 0;
 	// A paystub correction only holds for the tax situation it was measured in.
-	if (['state', 'status', 'year', 'localPct'].includes(key) || (key === 'salary' && person === 1)) out.adj = NO_ADJ;
+	if (['state', 'status', 'year', 'localPct', 'kids', 'salary'].includes(key)) out.adj = NO_ADJ;
 	return out;
 }
 

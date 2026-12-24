@@ -17,20 +17,19 @@ import {
 import { paySteps, projectSavings, traditionalSavings } from './insights.js';
 import { MAX_IMPORT_BYTES, fromFile, toFile, toSpreadsheet } from './transfer.js';
 import { $, setValue, showNote, usd } from './page.js';
+import { forgetPlan, loadPlan, onOtherTab, savePlan } from './storage.js';
 import { budgetSummary } from './budget.js';
 import { budgetClick, budgetInput, renderBudget } from './budget-view.js';
 
-const KEY = 'paycheck-planner-v1';
-let S = cleanState(DEFAULTS),
-	remember = false;
-try {
-	const saved = localStorage.getItem(KEY);
-	if (saved) {
-		S = cleanState(JSON.parse(saved));
-		remember = true;
-	}
-} catch {}
+const saved = loadPlan();
+let S = saved?.plan ?? cleanState(DEFAULTS),
+	remember = Boolean(saved?.plan);
 $('remember').checked = remember;
+const oldYearNote = ({ oldYear }) =>
+	oldYear ? ` It was for ${oldYear}, which this version doesn't have, so check the tax year.` : '';
+if (saved?.problem)
+	showNote('resetMsg', 'warn', "Your saved numbers couldn't be read, so this is the starting example.");
+else if (saved?.oldYear) showNote('resetMsg', 'warn', 'Your saved plan is loaded.' + oldYearNote(saved));
 
 document.querySelector('[data-k="year"]').innerHTML = [...RULES.year.choices]
 	.reverse()
@@ -68,7 +67,7 @@ $('people').innerHTML = [0, 1]
 	)
 	.join('');
 
-$('hsaRow').innerHTML = pair(0, 'hsaPct', 'HSA');
+$('hsaPair').innerHTML = pair(0, 'hsaPct', 'HSA');
 
 const IRA_NAMES = { roth: 'Roth IRA', trad: 'Traditional IRA', backdoor: 'Backdoor Roth IRA' };
 const LOCAL = {
@@ -99,9 +98,10 @@ function render() {
 		Y = FED[S.year],
 		joint = S.status === 'mfj',
 		m = (x) => x / 12;
-	try {
-		remember ? localStorage.setItem(KEY, JSON.stringify(S)) : localStorage.removeItem(KEY);
-	} catch {}
+	if (remember && !savePlan(S)) {
+		remember = $('remember').checked = false;
+		showNote('resetMsg', 'warn', "This browser didn't let Meowney save your numbers. Use Export plan to keep them.");
+	}
 
 	document.querySelectorAll('[data-k]').forEach((el) => {
 		const v = holder(el)[el.dataset.k];
@@ -161,7 +161,10 @@ function render() {
 	$('hsaInfo').textContent =
 		S.hsaCover === 'none'
 			? 'You need a high-deductible health plan to use an HSA. If you have one, choose your coverage.'
-			: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.';
+			: (r.hsaEmployer > 0 && r.hsaLimit < 1
+					? 'Your employer already fills the yearly limit.'
+					: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.') +
+				(S.persons[0].age >= 65 ? " You can't add to an HSA once you enroll in Medicare." : '');
 
 	renderBudget(S, r);
 	renderOutlook(r);
@@ -518,10 +521,12 @@ $('importFile').onchange = async (e) => {
 	const result = file.size > MAX_IMPORT_BYTES ? { problem: 'too-large' } : fromFile(await file.text());
 	e.target.value = ''; // so choosing the same file again still counts as a change
 	if (result.problem) return showNote('transferMsg', 'warn', IMPORT_PROBLEMS[result.problem]);
-	updateWithUndo(result.plan, 'transferMsg', 'Your plan is loaded.');
+	updateWithUndo(result.plan, 'transferMsg', 'Your plan is loaded.' + oldYearNote(result));
 };
 $('remember').onchange = (e) => {
 	remember = e.target.checked;
+	clearMsg('resetMsg');
+	if (!remember) forgetPlan();
 	render();
 };
 $('reset').onclick = () => {
@@ -529,8 +534,16 @@ $('reset').onclick = () => {
 	clearMsg('stubMsg', 'budgetMsg');
 	updateWithUndo(cleanState(DEFAULTS), 'resetMsg', 'Everything is back to the starting example.');
 	remember = $('remember').checked = false;
-	render();
+	forgetPlan();
 };
+// Two open tabs: follow the other one's changes, so neither overwrites or deletes what it saved.
+onOtherTab((change) => {
+	if (!remember) return;
+	if (change?.plan) S = change.plan;
+	else remember = $('remember').checked = false;
+	undo = null;
+	render();
+});
 // On phones, keep the result in view once the main one scrolls away.
 new IntersectionObserver(([entry]) => $('peek').classList.toggle('show', !entry.isIntersecting)).observe($('hero'));
 $('peek').onclick = () => $('hero').scrollIntoView({ block: 'center' });

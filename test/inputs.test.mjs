@@ -162,10 +162,12 @@ test('a paystub correction is dropped when the tax situation changes', () => {
 		[null, 'status', 'single'],
 		[null, 'year', 2026],
 		[null, 'localPct', 2],
+		[null, 'kids', 1],
+		[0, 'salary', 90000],
 		[1, 'salary', 5000]
 	])
 		assert.deepEqual(E.setField(s, person, key, value).adj, none, key);
-	assert.deepEqual(E.setField(s, 0, 'salary', 90000).adj, s.adj);
+	assert.deepEqual(E.setField(s, 0, 'age', 40).adj, s.adj, 'unrelated changes keep it');
 });
 
 test('Maryland starts with a county tax and other states with none', () => {

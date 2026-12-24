@@ -159,7 +159,10 @@ export function compute(s) {
 	// Premiums and the HSA come out of the first person's pay.
 	const { salary, age } = earners[0];
 	const pretax = Math.min(s.pretaxMo * 12, salary);
-	const hsaLimit = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (age >= 55 ? FIXED.hsa55 : 0);
+	// Employer deposits use up the same yearly limit.
+	const hsaTotal = s.hsaCover === 'none' ? 0 : Y.hsa[s.hsaCover] + (age >= 55 ? FIXED.hsa55 : 0);
+	const hsaEmployer = Math.min(s.hsaEmployer, hsaTotal);
+	const hsaLimit = hsaTotal - hsaEmployer;
 	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax);
 
 	const plans = earners.map((p) => workplacePlan(p, Y));
@@ -183,6 +186,7 @@ export function compute(s) {
 		people,
 		hsa,
 		hsaLimit,
+		hsaEmployer,
 		pretax,
 		converted,
 		posttax: s.posttaxMo * 12,

@@ -175,3 +175,13 @@ test('401(k) and after-tax money both use up pay that an IRA could take', () => 
 	near(p.k + p.after, 16000);
 	near(p.ira, 4000);
 });
+
+test('employer HSA money uses up the same limit, and grows with the rest', () => {
+	const at = (hsaEmployer) => run({ hsaCover: 'self', hsaPct: 100, hsaEmployer });
+	assert.equal(at(1000).hsa, 3500);
+	assert.equal(at(1000).net - at(0).net > 0, true, 'employer money costs the employee nothing');
+	assert.deepEqual([at(9000).hsa, at(9000).hsaEmployer], [0, 4500]);
+	assert.equal(run({ hsaEmployer: 1000 }).hsaEmployer, 0, 'needs an HSA plan');
+	const s = plan({ hsaCover: 'self', hsaEmployer: 1000 });
+	assert.equal(E.projectSavings(s, E.compute(s)).yearly, 1000);
+});

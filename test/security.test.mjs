@@ -44,7 +44,7 @@ test('the file loads nothing external and never evaluates text as code', () => {
 });
 
 test('only the page modules touch the page or storage', () => {
-	const page = ['page.js', 'budget-view.js', 'app.js'];
+	const page = ['page.js', 'storage.js', 'budget-view.js', 'app.js'];
 	for (const name of MODULES.filter((m) => !page.includes(m)))
 		assert.doesNotMatch(readSource(name), /\bdocument\b|\bwindow\b|localStorage|innerHTML/, name);
 });
