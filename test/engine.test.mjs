@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scriptHashes } from './update-csp.mjs';
 
-const html = readFileSync(new URL('../zhaocaimao.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../meowney.html', import.meta.url), 'utf8');
 const src = html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
 const E = new Function(src + '; return { RATES, FED, STATES, PROGRAMS, DEFAULTS, bracketTax, phaseLimit, compute, optimize, applyPaystub, withoutSaving, cleanState };')();
 

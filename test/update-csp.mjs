@@ -7,7 +7,7 @@ export const scriptHashes = html => [...html.matchAll(/<script[^>]*>([\s\S]*?)<\
   .map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const file = new URL('../zhaocaimao.html', import.meta.url);
+  const file = new URL('../meowney.html', import.meta.url);
   const html = readFileSync(file, 'utf8');
   writeFileSync(file, html.replace(/script-src [^;]+/, () => 'script-src ' + scriptHashes(html)));
 }
