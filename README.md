@@ -60,3 +60,7 @@ You need [Node.js](https://nodejs.org), and Google Chrome for the browser tests.
 | `npm run test:browser` | The real page in headless Chrome. Set `CHROME` to use another Chromium; skipped if none is found. |
 
 Tests are in `test/`. Browser tests start with `browser-`. GitHub runs all of these on every push and pull request (`.github/workflows/checks.yml`).
+
+## License
+
+[MIT](LICENSE)
