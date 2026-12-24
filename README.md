@@ -39,7 +39,7 @@ npm run build        # rebuild meowney.html from src/
 
 Edit the files in `src/`, never `meowney.html` itself. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, the security design and the yearly tax update.
 
-## Checks before a pull request
+## Checks
 
 | Command                | What it checks                                                                                    |
 | ---------------------- | ------------------------------------------------------------------------------------------------- |
@@ -48,4 +48,4 @@ Edit the files in `src/`, never `meowney.html` itself. [docs/ARCHITECTURE.md](do
 | `npm run test:unit`    | Taxes, limits, budget, input rules and security                                                   |
 | `npm run test:browser` | The real page in headless Chrome. Set `CHROME` to use another Chromium; skipped if none is found. |
 
-Tests are in `test/`. Browser tests start with `browser-`.
+Tests are in `test/`. Browser tests start with `browser-`. GitHub runs all of these on every push (`.github/workflows/checks.yml`).

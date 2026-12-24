@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const skip = existsSync(CHROME) ? false : 'Chrome not found; set CHROME to its path';
+if (skip && process.env.CI) throw new Error(skip); // never pass in CI by skipping
 const url = new URL('../meowney.html', import.meta.url).href;
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let chrome,
