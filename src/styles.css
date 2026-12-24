@@ -525,6 +525,13 @@ li {
 .meter i.over {
 	background: var(--c-tax);
 }
+#budgetPeek {
+	float: right;
+}
+#budgetCard[open] #budgetPeek {
+	display: none;
+}
+#budgetCard.over #budgetPeek,
 #budgetCard.over .budget-left {
 	color: var(--c-tax);
 }

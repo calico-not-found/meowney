@@ -102,3 +102,17 @@ ui('files that are too large or from another version say so, and the same file c
 	await uploadFile('#importFile', file);
 	assert.equal(await value('[data-k="state"]'), 'TX');
 });
+
+ui('the budget folds away but still shows what is left', async () => {
+	const shown = (id) => ev(`document.getElementById('${id}').checkVisibility()`);
+	await type(field(0, 'amount'), '1500');
+	assert.deepEqual([await shown('budget'), await shown('budgetPeek')], [true, false]);
+	await click('#budgetCard summary');
+	assert.deepEqual([await shown('budget'), await shown('budgetPeek')], [false, true]);
+	assert.equal(await text('budgetPeek'), (await text('budgetLeft')) + ' left');
+	await type(at('k', 'salary'), '20000');
+	assert.match(await text('budgetPeek'), /over$/);
+	assert.equal(await shown('budget'), false, 'editing elsewhere keeps it closed');
+	await click('#budgetCard summary');
+	assert.equal(await value(field(0, 'amount')), '1500');
+});

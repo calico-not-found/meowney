@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-XlMO65oN5BtyIumzuzc2X6Kco6n0kJsDdRYuEDXnuh8='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-m1Ni5UR4t+3QbjDjTlhi3uyWa9erE1/WyM175RGQttI='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -540,6 +540,13 @@ li {
 .meter i.over {
 	background: var(--c-tax);
 }
+#budgetPeek {
+	float: right;
+}
+#budgetCard[open] #budgetPeek {
+	display: none;
+}
+#budgetCard.over #budgetPeek,
 #budgetCard.over .budget-left {
 	color: var(--c-tax);
 }
@@ -741,12 +748,12 @@ li {
 					</div>
 				</section>
 
-				<section class="card" id="budgetCard">
+				<details class="card" id="budgetCard" open>
+					<summary>Monthly budget <span class="num" id="budgetPeek"></span></summary>
 					<div class="top">
-						<h2>Monthly budget</h2>
+						<div class="budget-left num" id="budgetLeft"></div>
 						<button id="budgetToFloor">Use as the take-home I need</button>
 					</div>
-					<div class="budget-left num" id="budgetLeft"></div>
 					<p class="mute" id="budgetSub"></p>
 					<div id="budgetMsg" role="status"></div>
 					<div id="budget"></div>
@@ -754,7 +761,7 @@ li {
 						>The 50/30/20 guideline splits after-tax pay into needs, wants and savings. It's a starting point, not a
 						rule.</small
 					>
-				</section>
+				</details>
 
 				<section class="card">
 					<h2>Save or load a plan</h2>
@@ -770,7 +777,7 @@ li {
 					<div id="transferMsg" role="status"></div>
 				</section>
 
-				<details class="card">
+				<details class="card" id="stubCard">
 					<summary>Match it to my paystub</summary>
 					<p class="mute">
 						Copy the "current" column (not year-to-date) from a normal paycheck with no bonus. This sets your pay and
@@ -1816,6 +1823,7 @@ function renderBudget(s, r) {
 			`Guideline: ${group === 'savings' ? 'at least' : 'up to'} ${usd(target)}.`;
 	}
 	$('budgetLeft').textContent = usd(left);
+	$('budgetPeek').textContent = left < 0 ? `${usd(-left)} over` : `${usd(left)} left`;
 	$('budgetSub').textContent =
 		planned === 0
 			? 'Enter what you spend in a typical month.'

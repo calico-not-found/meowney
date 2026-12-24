@@ -107,12 +107,12 @@
 					</div>
 				</section>
 
-				<section class="card" id="budgetCard">
+				<details class="card" id="budgetCard" open>
+					<summary>Monthly budget <span class="num" id="budgetPeek"></span></summary>
 					<div class="top">
-						<h2>Monthly budget</h2>
+						<div class="budget-left num" id="budgetLeft"></div>
 						<button id="budgetToFloor">Use as the take-home I need</button>
 					</div>
-					<div class="budget-left num" id="budgetLeft"></div>
 					<p class="mute" id="budgetSub"></p>
 					<div id="budgetMsg" role="status"></div>
 					<div id="budget"></div>
@@ -120,7 +120,7 @@
 						>The 50/30/20 guideline splits after-tax pay into needs, wants and savings. It's a starting point, not a
 						rule.</small
 					>
-				</section>
+				</details>
 
 				<section class="card">
 					<h2>Save or load a plan</h2>
@@ -136,7 +136,7 @@
 					<div id="transferMsg" role="status"></div>
 				</section>
 
-				<details class="card">
+				<details class="card" id="stubCard">
 					<summary>Match it to my paystub</summary>
 					<p class="mute">
 						Copy the "current" column (not year-to-date) from a normal paycheck with no bonus. This sets your pay and

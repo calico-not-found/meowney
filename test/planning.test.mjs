@@ -124,10 +124,10 @@ test('the cat stops crying at exactly half of the 401(k) and IRA limits', () => 
 	near(E.limitsUsed(at(8250)), 0.25);
 });
 
-test('maxed-out accounts, including the HSA and a spouse, stay full after a raise', () => {
-	const start = plan({ status: 'mfj', hsaCover: 'family' }, { salary: 90000 }, { salary: 80000, plan: true });
+test('maxed-out accounts, including the HSA and a spouse, stay full after a pay cut', () => {
+	const start = plan({ status: 'mfj', hsaCover: 'family' }, { salary: 120000 }, { salary: 100000, plan: true });
 	let s = E.fillAccounts(start, 0).state;
-	s = E.setField(E.setField(s, 0, 'salary', 120000), 1, 'salary', 100000);
+	s = E.setField(E.setField(s, 0, 'salary', 90000), 1, 'salary', 80000);
 	const r = E.compute(s);
 	assert.ok(E.isFull(r));
 	assert.deepEqual([r.k, r.ira, r.hsa], [51000, 15000, 9000]);
@@ -145,4 +145,9 @@ test('every kind of paystub deduction counts toward the gross pay check', () => 
 		assert.equal(E.stubProblem(E.cleanStub(stub)), 'over-gross', key);
 	}
 	assert.equal(E.stubProblem(E.cleanStub({ freq: 26, gross: 1000, fed: 500, k: 500 })), null, 'exactly all of it');
+});
+
+test('a maxed-out HSA stays full after a pay cut when single', () => {
+	const s = E.fillAccounts(plan({ hsaCover: 'self' }, { salary: 120000 }), 0).state;
+	assert.equal(E.compute(E.setField(s, 0, 'salary', 80000)).hsa, 4500);
 });

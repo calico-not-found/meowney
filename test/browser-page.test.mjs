@@ -22,7 +22,7 @@ ui('typed fields show the value actually used', async () => {
 });
 
 ui('paystub applies, and its adjustment can be removed while a field has focus', async () => {
-	await click('summary');
+	await click('#stubCard summary');
 	await click('#applyStub');
 	assert.match(await text('stubMsg'), /gross pay first/);
 	for (const [k, v] of [
@@ -142,7 +142,7 @@ ui('every state works in both years', async () => {
 ui('with two incomes, a paystub does not claim to correct income tax', async () => {
 	await choose('[data-k="status"]', 'mfj');
 	await type(at('k', 'salary', 1), '50000');
-	await click('summary');
+	await click('#stubCard summary');
 	await type('#s-gross', '3000');
 	await type('#s-fed', '300');
 	await click('#applyStub');

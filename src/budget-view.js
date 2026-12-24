@@ -46,6 +46,7 @@ export function renderBudget(s, r) {
 			`Guideline: ${group === 'savings' ? 'at least' : 'up to'} ${usd(target)}.`;
 	}
 	$('budgetLeft').textContent = usd(left);
+	$('budgetPeek').textContent = left < 0 ? `${usd(-left)} over` : `${usd(left)} left`;
 	$('budgetSub').textContent =
 		planned === 0
 			? 'Enter what you spend in a typical month.'
