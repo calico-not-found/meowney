@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-M7mkvbJmOo8lw0uixzM5bhW2lkXqWillt/XnNEFkFOo='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ao+0H1HDseOiwvXDnRYA2217tAC9db9nYqnAJzaH2ec='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -614,6 +614,26 @@ li {
 					</div>
 				</section>
 
+				<section class="card">
+					<h2>Looking ahead</h2>
+					<div class="grid">
+						<label>Retirement age<input type="number" data-k="retireAge" /></label>
+						<label>Saved for retirement so far, $<input type="number" step="1000" data-k="nestEgg" /></label>
+						<label>Yearly growth above inflation, %<input type="number" step="0.5" data-k="returnPct" /></label>
+					</div>
+					<div class="budget-left num" id="growthTotal"></div>
+					<p class="mute" id="growthSub"></p>
+					<table id="growthTable"></table>
+					<small
+						>Assumes you keep saving this much every year. The growth rate is a guess you can change, and real markets
+						go up and down. The monthly amount uses the common 4% guideline, before any tax.</small
+					>
+					<div class="contrib" style="margin-top: 14px">
+						<h3>Roth or traditional 401(k)?</h3>
+						<p id="rothAdvice" style="margin-top: 6px"></p>
+					</div>
+				</section>
+
 				<section class="card" id="budgetCard">
 					<div class="top">
 						<h2>Monthly budget</h2>
@@ -1102,6 +1122,9 @@ const DEFAULTS = {
 	hsaPct: 0,
 	pretaxMo: 150,
 	posttaxMo: 0,
+	retireAge: 65,
+	nestEgg: 0,
+	returnPct: 5,
 	adj: { federal: 0, state: 0 },
 	budget: [
 		...categories('needs', ['Rent or mortgage', 'Utilities', 'Groceries', 'Transportation', 'Insurance', 'Health']),
@@ -1158,6 +1181,9 @@ const RULES = {
 	floor: money,
 	pretaxMo: money,
 	posttaxMo: money,
+	retireAge: { min: 30, max: 100, whole: true },
+	nestEgg: money,
+	returnPct: { min: 0, max: 12 },
 	hsaPct: percent,
 	kPct: percent,
 	afterPct: percent,
@@ -1416,6 +1442,36 @@ function budgetSummary(s, r) {
 	}));
 	const planned = groups.reduce((total, g) => total + g.planned, 0);
 	return { groups, planned, takeHome, left: takeHome - planned };
+}
+
+// Looks ahead: what savings could grow to, and whether Roth or traditional fits better.
+
+// Value after some years, adding the same amount at the end of each year.
+function futureValue(start, yearly, rate, years) {
+	const growth = (1 + rate) ** years;
+	return start * growth + (rate === 0 ? yearly * years : (yearly * (growth - 1)) / rate);
+}
+
+// In today's dollars, because returnPct is the return above inflation. r is the result of compute().
+function projectSavings(s, r) {
+	const age = s.persons[0].age,
+		years = Math.max(0, s.retireAge - age),
+		yearly = r.saved + r.match,
+		at = (n) => futureValue(s.nestEgg, yearly, s.returnPct / 100, n);
+	const total = at(years),
+		added = yearly * years;
+	const ages = [10, 20, 30].filter((n) => n < years).map((n) => ({ age: age + n, value: at(n) }));
+	return { years, yearly, total, added, growth: total - added - s.nestEgg, ages, monthlyIncome: (total * 0.04) / 12 };
+}
+
+// Tax saved this year by making the same 401(k) contributions traditional instead of Roth. Null without contributions.
+function traditionalSavings(s) {
+	const as = (kType) => compute({ ...s, persons: s.persons.map((p) => ({ ...p, kType })) });
+	const traditional = as('trad'),
+		amount = traditional.people.reduce((total, p) => total + p.kTrad, 0);
+	if (amount < 1) return null;
+	const saved = as('roth').taxes - traditional.taxes;
+	return { amount, saved, rate: (saved / amount) * 100 };
 }
 
 // Turns a plan into files and back. Imported files may come from anyone, so nothing in them is trusted.
@@ -1690,6 +1746,7 @@ function render() {
 			: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.';
 
 	renderBudget(S, r);
+	renderOutlook(r);
 
 	$('heroLab').textContent = joint ? 'Household monthly take-home' : 'Monthly take-home';
 	$('hero').textContent = usd(m(r.net));
@@ -1827,6 +1884,27 @@ function render() {
 			);
 	});
 	$('limNotes').innerHTML = notes.map((t) => `<small style="margin-top:10px">${t}</small>`).join('');
+}
+
+function renderOutlook(r) {
+	const p = projectSavings(S, r);
+	$('growthTotal').textContent = usd(p.total);
+	$('growthSub').textContent =
+		p.years > 0
+			? `by age ${S.retireAge}, in today's dollars. That could pay about ${usd(p.monthlyIncome)} a month.`
+			: 'Choose a retirement age above your age now.';
+	const row = (name, value) => `<tr><td>${name}</td><td>${usd(value)}</td></tr>`;
+	$('growthTable').innerHTML =
+		row('Saved already', S.nestEgg) +
+		row(`Added over ${p.years} years, ${usd(p.yearly)} a year with match`, p.added) +
+		row('Growth', p.growth) +
+		p.ages.map(({ age, value }) => row(`Total at age ${age}`, value)).join('');
+
+	const t = traditionalSavings(S);
+	$('rothAdvice').textContent = t
+		? `Traditional saves you ${usd(t.saved)} in tax this year on ${usd(t.amount)} of 401(k) money, or ${t.rate.toFixed(0)}%. ` +
+			`Roth comes out ahead if you expect to pay more than ${t.rate.toFixed(0)}% on withdrawals in retirement. Traditional does if you expect less.`
+		: 'Add a 401(k) contribution to compare the two.';
 }
 
 const clearMsg = (...ids) => ids.forEach((id) => ($(id).textContent = ''));

@@ -13,6 +13,7 @@ import {
 	setField,
 	sliderMax
 } from './plan.js';
+import { projectSavings, traditionalSavings } from './insights.js';
 import { MAX_IMPORT_BYTES, fromFile, toFile, toSpreadsheet } from './transfer.js';
 import { $, setValue, showNote, usd } from './page.js';
 import { budgetClick, budgetInput, renderBudget } from './budget-view.js';
@@ -161,6 +162,7 @@ function render() {
 			: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.';
 
 	renderBudget(S, r);
+	renderOutlook(r);
 
 	$('heroLab').textContent = joint ? 'Household monthly take-home' : 'Monthly take-home';
 	$('hero').textContent = usd(m(r.net));
@@ -298,6 +300,27 @@ function render() {
 			);
 	});
 	$('limNotes').innerHTML = notes.map((t) => `<small style="margin-top:10px">${t}</small>`).join('');
+}
+
+function renderOutlook(r) {
+	const p = projectSavings(S, r);
+	$('growthTotal').textContent = usd(p.total);
+	$('growthSub').textContent =
+		p.years > 0
+			? `by age ${S.retireAge}, in today's dollars. That could pay about ${usd(p.monthlyIncome)} a month.`
+			: 'Choose a retirement age above your age now.';
+	const row = (name, value) => `<tr><td>${name}</td><td>${usd(value)}</td></tr>`;
+	$('growthTable').innerHTML =
+		row('Saved already', S.nestEgg) +
+		row(`Added over ${p.years} years, ${usd(p.yearly)} a year with match`, p.added) +
+		row('Growth', p.growth) +
+		p.ages.map(({ age, value }) => row(`Total at age ${age}`, value)).join('');
+
+	const t = traditionalSavings(S);
+	$('rothAdvice').textContent = t
+		? `Traditional saves you ${usd(t.saved)} in tax this year on ${usd(t.amount)} of 401(k) money, or ${t.rate.toFixed(0)}%. ` +
+			`Roth comes out ahead if you expect to pay more than ${t.rate.toFixed(0)}% on withdrawals in retirement. Traditional does if you expect less.`
+		: 'Add a 401(k) contribution to compare the two.';
 }
 
 const clearMsg = (...ids) => ids.forEach((id) => ($(id).textContent = ''));

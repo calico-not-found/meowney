@@ -10,6 +10,7 @@ export const MODULES = [
 	'inputs.js',
 	'plan.js',
 	'budget.js',
+	'insights.js',
 	'transfer.js',
 	'page.js',
 	'budget-view.js',

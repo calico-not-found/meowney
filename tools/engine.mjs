@@ -5,9 +5,10 @@ import * as calculate from '../src/calculate.js';
 import * as inputs from '../src/inputs.js';
 import * as planning from '../src/plan.js';
 import * as budget from '../src/budget.js';
+import * as insights from '../src/insights.js';
 import * as transfer from '../src/transfer.js';
 
-export const E = { ...taxData, ...calculate, ...inputs, ...planning, ...budget, ...transfer };
+export const E = { ...taxData, ...calculate, ...inputs, ...planning, ...budget, ...insights, ...transfer };
 
 // A plain plan: Texas, 2027, single, $100k, no contributions or deductions.
 export const plan = (top = {}, me = {}, spouse = {}) => ({

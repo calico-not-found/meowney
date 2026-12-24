@@ -67,3 +67,13 @@ ui('importing the wrong file explains why and changes nothing', async () => {
 	assert.match(await text('transferMsg'), /isn't a Meowney plan/);
 	assert.equal(await text('hero'), before);
 });
+
+ui('looking ahead responds to age, savings and growth', async () => {
+	const before = await money('growthTotal');
+	await type('[data-k="nestEgg"]', '100000');
+	const withSavings = await money('growthTotal');
+	assert.ok(withSavings > before + 100000);
+	await type('[data-k="returnPct"]', '0');
+	assert.equal(await money('growthTotal'), 100000 + 35 * 15300);
+	assert.match(await text('rothAdvice'), /Traditional saves you/);
+});
