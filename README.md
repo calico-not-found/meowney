@@ -2,13 +2,19 @@
 
 The lucky cat paycheck calculator. It shows your monthly take-home pay, how much you can put into a 401(k), IRA and HSA, and what's left for your budget.
 
-## Run it
+## Run it locally
 
-Open `meowney.html` in a browser. There's nothing to install, and it works offline.
+**If you have `meowney.html`:** double-click it. It opens in your browser, works offline and needs nothing installed.
+
+**From the code:**
 
 ```sh
-open meowney.html    # macOS
+git clone https://github.com/calico-not-found/meowney.git
+cd meowney
+open meowney.html    # macOS. Windows: start meowney.html. Linux: xdg-open meowney.html
 ```
+
+There's no server to start. The repo is private, so cloning needs a GitHub account with access.
 
 **To share it**, email `meowney.html`. People should download it and open it in a computer's browser, because email previews don't run it.
 
@@ -30,14 +36,15 @@ Meowney never sends your numbers anywhere, and its security policy blocks networ
 
 ## Change it
 
-Needs Node.js, and Google Chrome for the browser tests.
+You need [Node.js](https://nodejs.org), and Google Chrome for the browser tests.
 
-```sh
-npm install --ignore-scripts
-npm run build        # rebuild meowney.html from src/
-```
+1. Install the one development tool (a code formatter): `npm install --ignore-scripts`
+2. Edit the files in `src/`, never `meowney.html` itself.
+3. Rebuild the page: `npm run build`
+4. Reload `meowney.html` in your browser to see the change.
+5. Run the checks below before committing: `npm run lint` and `npm test`
 
-Edit the files in `src/`, never `meowney.html` itself. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, the security design and the yearly tax update.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, the security design and the yearly tax update.
 
 ## Checks
 
