@@ -1,6 +1,6 @@
 // Connects the page to the plan: draws results, and turns clicks and typing into plan changes.
 import { FED, FIXED, STATES } from './tax-data.js';
-import { compute, pos, withoutSaving } from './calculate.js';
+import { compute, planName, pos, withoutSaving } from './calculate.js';
 import { DEFAULTS, RULES, cleanState, cleanStub, parseNumber, stubProblem } from './inputs.js';
 import {
 	NO_ADJ,
@@ -47,7 +47,7 @@ const pair = (i, key, name) => {
 };
 const side = (i, kind, name) => {
 	const at = `type="number" min="0" data-p="${i}"`;
-	return `<span class="split-key ${kind}">${name}</span><label><input ${at} step="0.5" data-split="${kind}Pct" aria-label="${name} 401(k), percent of pay">%</label><label>$<input ${at} step="100" data-split="${kind}" aria-label="${name} 401(k), dollars a year">a year</label>`;
+	return `<span class="split-key ${kind}">${name}</span><label><input ${at} step="0.5" data-split="${kind}Pct" aria-label="${name} contribution, percent of pay">%</label><label>$<input ${at} step="100" data-split="${kind}" aria-label="${name} contribution, dollars a year">a year</label>`;
 };
 $('who').innerHTML = [0, 1]
 	.map(
@@ -63,18 +63,21 @@ $('people').innerHTML = [0, 1]
 		(i) => `<div class="person" id="person${i}">
   <h3 class="who" style="margin:${i ? 22 : 0}px 0 10px">${i ? 'Spouse' : 'You'}</h3>
   <div class="contrib">
-    <h3>401(k)</h3>
+    <div class="top"><h3 data-plan-name="${i}"></h3><select data-p="${i}" data-k="planType" aria-label="Type of plan at work"><option value="401k">401(k)</option><option value="403b">403(b)</option></select></div>
     <label class="check" style="margin:6px 0"><input type="checkbox" data-p="${i}" data-k="plan">I have a 401(k) or 403(b) at work</label>
-    <div id="k${i}">${pair(i, 'kPct', '401(k)')}<small id="kInfo${i}"></small>
+    <div id="k${i}">${pair(i, 'kPct', 'Plan at work')}<small id="kInfo${i}"></small>
     <div class="split" role="group" aria-label="Pre-tax and Roth split">
       ${side(i, 'trad', 'Pre-tax')}${side(i, 'roth', 'Roth')}
       <div class="split-bar"><div class="split-ends"><span class="split-key trad" id="tradShare${i}"></span><span class="split-key roth" id="rothShare${i}"></span></div>
       <input type="range" min="0" max="100" step="1" data-p="${i}" data-split="share" aria-label="Split between pre-tax and Roth"></div>
     </div><small id="splitInfo${i}"></small>
     <div class="grid match" style="margin-top:10px"><label>Employer matches, %<input type="number" min="0" max="200" step="5" data-p="${i}" data-k="matchRate"></label><label>…on up to this % of pay<input type="number" min="0" max="100" step="0.5" data-p="${i}" data-k="matchUpTo"></label></div>
-    <small>Your employer's match is in your benefits information. The starting values are only an example.</small>
+    <label style="margin-top:10px">Employer also adds, % of pay<input type="number" step="0.5" data-p="${i}" data-k="employerPct"></label>
+    <small>Money you get even if you put in nothing. Your benefits information lists this and the match. The starting values are only an example.</small>
+    <div id="service${i}"><label style="margin-top:10px">Extra from the 15-year rule, $ a year<input type="number" step="100" data-p="${i}" data-k="service15"></label>
+    <small>Some schools, hospitals, churches and similar employers allow up to ${usd(FIXED.service15)} more after 15 years there. It depends on what you put in before, so ask your plan for your amount.</small></div>
     <label class="check" style="margin:12px 0 0"><input type="checkbox" data-p="${i}" data-k="afterTax">My plan allows after-tax contributions with Roth conversion ("mega backdoor Roth")</label>
-    <div id="after${i}">${pair(i, 'afterPct', 'After-tax 401(k)')}<small id="afterInfo${i}"></small></div></div>
+    <div id="after${i}">${pair(i, 'afterPct', 'After-tax contributions')}<small id="afterInfo${i}"></small></div></div>
   </div>
   <div class="contrib">
     <div class="top"><h3>IRA</h3><select data-p="${i}" data-k="iraType" aria-label="IRA type"><option value="roth">Roth</option><option value="trad">Traditional</option><option value="backdoor">Backdoor Roth</option></select></div>
@@ -111,6 +114,7 @@ function render({ save = true } = {}) {
 	const r = compute(S),
 		Y = FED[S.year],
 		joint = S.status === 'mfj',
+		plan = planName(r.people),
 		m = (x) => x / 12;
 	if (save && remember && !savePlan(S)) {
 		remember = $('remember').checked = false;
@@ -160,17 +164,21 @@ function render({ save = true } = {}) {
 			: amount >= limit - 0.5
 				? `You're at your ${usd(limit)} maximum.`
 				: `Your maximum is ${usd(limit)} a year.`);
+	document.querySelectorAll('[data-plan-name="all"]').forEach((el) => (el.textContent = plan));
 	r.people.forEach((p, i) => {
 		$('k' + i).hidden = !p.plan;
 		show(i, 'kPct');
 		show(i, 'afterPct');
 		show(i, 'iraPct');
 		$('after' + i).hidden = !p.afterTax;
+		$('service' + i).hidden = p.planType !== '403b';
+		document.querySelector(`[data-plan-name="${i}"]`).textContent = planName([{ ...p, plan: true }]);
 		$('afterInfo' + i).textContent =
 			amountLine(p.after, p.afterLimit) + ' No tax break now, but it grows tax-free once converted to Roth.';
 		$('balance' + i).hidden = p.iraType !== 'backdoor';
 		$('kInfo' + i).textContent =
-			amountLine(p.k, p.kLimit) + (p.match > 0 ? ` Your employer adds ${usd(p.match)} a year.` : '');
+			amountLine(p.k, p.kLimit) +
+			(p.match + p.employer > 0 ? ` Your employer adds ${usd(p.match + p.employer)} a year.` : '');
 		const ofPay = (x) => (p.salary > 0 ? +((x / p.salary) * 100).toFixed(1) : 0);
 		const split = {
 			trad: Math.round(p.kTrad),
@@ -245,9 +253,9 @@ function render({ save = true } = {}) {
 			r.saved,
 			'save',
 			[
-				['Pre-tax 401(k)', r.people.reduce((sum, p) => sum + p.kTrad, 0)],
-				['Roth 401(k)', r.people.reduce((sum, p) => sum + p.kRoth, 0)],
-				['After-tax 401(k)', r.after],
+				['Pre-tax ' + plan, r.people.reduce((sum, p) => sum + p.kTrad, 0)],
+				['Roth ' + plan, r.people.reduce((sum, p) => sum + p.kRoth, 0)],
+				['After-tax ' + plan, r.after],
 				['IRA', r.ira],
 				['HSA', r.hsa]
 			]
@@ -306,7 +314,7 @@ function render({ save = true } = {}) {
 		// Rounded down, so 99.6% never reads as finished.
 		percent = Math.floor((used ?? 0) * 100 + 1e-9) + '%',
 		accounts = [
-			['401(k)', 'kLimit'],
+			[plan, 'kLimit'],
 			['IRA', 'iraLimit']
 		]
 			.filter(([, limit]) => r.people.some((p) => p[limit] > 0))
@@ -342,7 +350,7 @@ function render({ save = true } = {}) {
 		if (p.missedMatch > 1)
 			note(
 				'warn',
-				`${i ? 'Your spouse is' : 'You are'} missing ${usd(p.missedMatch)} a year of employer match. Contribute at least ${+p.matchUpTo.toFixed(1)}% to the 401(k) to get all of it.`
+				`${i ? 'Your spouse is' : 'You are'} missing ${usd(p.missedMatch)} a year of employer match. Contribute at least ${+p.matchUpTo.toFixed(1)}% to the ${planName([p])} to get all of it.`
 			);
 	});
 	if (r.fsaHealth > 0 && S.hsaCover !== 'none')
@@ -354,7 +362,7 @@ function render({ save = true } = {}) {
 	if (r.saved > 0)
 		note(
 			'good',
-			`You save ${usd(m(r.saved))} a month${r.match > 0 ? ` and your employer adds ${usd(m(r.match))}` : ''}. Because of tax breaks, it lowers your take-home by ${usd(m(cost))}.`
+			`You save ${usd(m(r.saved))} a month${r.match + r.employer > 0 ? ` and your employer adds ${usd(m(r.match + r.employer))}` : ''}. Because of tax breaks, it lowers your take-home by ${usd(m(cost))}.`
 		);
 	const refund = r.refund.child + r.refund.earned + r.refund.state;
 	if (refund > 1)
@@ -381,8 +389,8 @@ function render({ save = true } = {}) {
 	const rows = [];
 	r.people.forEach((p, i) => {
 		const who = joint ? (i ? 'Spouse ' : 'Your ') : '';
-		if (p.plan) rows.push([who + '401(k)', p.kLimit, p.k]);
-		if (p.plan && p.afterTax) rows.push([who + 'after-tax 401(k)', p.afterLimit, p.after]);
+		if (p.plan) rows.push([who + planName([p]), p.kLimit, p.k]);
+		if (p.plan && p.afterTax) rows.push([who + 'after-tax ' + planName([p]), p.afterLimit, p.after]);
 		rows.push([who + IRA_NAMES[p.iraType], p.iraLimit, p.ira]);
 	});
 	if (r.hsaLimit) rows.push(['HSA', r.hsaLimit, r.hsa]);
@@ -400,7 +408,7 @@ function render({ save = true } = {}) {
 		`Roth IRA: the limit shrinks once income passes ${usd(lo)} and reaches zero at ${usd(hi)}. Your income for this test is ${usd(r.magi)}.`
 	);
 	if (r.people.some((p) => p.iraType === 'roth' && p.rothLimit < Y.ira))
-		notes.push('Pre-tax 401(k) and HSA money lowers that income, so raising them can reopen Roth IRA room.');
+		notes.push(`Pre-tax ${plan} and HSA money lowers that income, so raising them can reopen Roth IRA room.`);
 	r.people.forEach((p) => {
 		if (p.iraType === 'trad' && p.ira > p.iraDeduct + 1)
 			notes.push(
@@ -408,17 +416,18 @@ function render({ save = true } = {}) {
 			);
 		if (p.converted > 1)
 			notes.push(
-				`Backdoor Roth: ${usd(p.converted)} of the ${usd(p.ira)} you convert is taxed, because of the pre-tax money already in your IRAs. Moving that money into a 401(k) first can avoid this.`
+				`Backdoor Roth: ${usd(p.converted)} of the ${usd(p.ira)} you convert is taxed, because of the pre-tax money already in your IRAs. Moving that money into your plan at work first can avoid this.`
 			);
 		if (p.kRoth > (p.k * p.rothShare) / 100 + 1)
 			notes.push(
-				`${usd(p.forcedRoth)} of the 401(k) is catch-up money that must go in as Roth, because pay is over ${usd(Y.rothCatchupWage)}.`
+				`${usd(p.forcedRoth)} of the ${planName([p])} is catch-up money that must go in as Roth, because pay is over ${usd(Y.rothCatchupWage)}.`
 			);
 	});
 	$('limNotes').innerHTML = notes.map((t) => `<small style="margin-top:10px">${t}</small>`).join('');
 }
 
 function renderSteps(r) {
+	const plan = planName(r.people);
 	const adjusted = S.adj.federal || S.adj.state ? ' Adjusted to match your paystub.' : '';
 	const about = {
 		premiums: ['Health premiums and other pre-tax', 'Taken out before federal tax.'],
@@ -429,7 +438,7 @@ function renderSteps(r) {
 				? 'Taken out before federal tax.'
 				: 'You pay this from your bank account. It lowers income tax only.'
 		],
-		k: ['Traditional 401(k)', 'Lowers income tax, but not Social Security or Medicare.'],
+		k: ['Traditional ' + plan, 'Lowers income tax, but not Social Security or Medicare.'],
 		federal: ['Federal income tax', `Worked out on ${usd(r.agi)}, less your standard deduction.${adjusted}`],
 		fica: ['Social Security and Medicare', 'Worked out on pay after premiums, FSA and paycheck HSA money only.'],
 		state: [
@@ -439,8 +448,8 @@ function renderSteps(r) {
 				: `Uses ${STATES[S.year][S.state].n}'s own deductions and credits.`) + adjusted
 		],
 		programs: ['State paid leave', 'Massachusetts Paid Family and Medical Leave.'],
-		rothK: ['Roth 401(k)', 'No tax break now. Tax-free in retirement.'],
-		after: ['After-tax 401(k)', 'No tax break now.'],
+		rothK: ['Roth ' + plan, 'No tax break now. Tax-free in retirement.'],
+		after: ['After-tax ' + plan, 'No tax break now.'],
 		ira: ['IRA', 'You usually pay this yourself from your bank account.'],
 		posttax: ['After-tax deductions', 'Taken out after tax.']
 	};
@@ -458,7 +467,9 @@ function renderSteps(r) {
 		row('total', '= Left to plan', '', left * 12);
 	$('stepsNote').textContent =
 		`The guidelines below are shares of ${usd((r.net + r.saved) / 12)} a month: your take-home plus the ${usd(r.saved / 12)} you save from your pay.` +
-		(r.match > 0 ? " Your employer's match isn't counted, because it goes straight into your 401(k)." : '');
+		(r.match + r.employer > 0
+			? ` Your employer's money isn't counted, because it goes straight into your ${plan}.`
+			: '');
 }
 
 function renderOutlook(r) {
@@ -473,15 +484,15 @@ function renderOutlook(r) {
 	const row = (name, value) => `<tr><td>${name}</td><td>${usd(value)}</td></tr>`;
 	$('growthTable').innerHTML =
 		row('Saved already', S.nestEgg) +
-		row(`Added over ${p.years} years, ${usd(p.yearly)} a year with match`, p.added) +
+		row(`Added over ${p.years} years, ${usd(p.yearly)} a year with employer money`, p.added) +
 		row('Growth', p.growth) +
 		p.ages.map(({ age, value }) => row(`Total at age ${age}`, value)).join('');
 
 	const t = traditionalSavings(S);
 	$('rothAdvice').textContent = t
-		? `Traditional saves you ${usd(t.saved)} in tax this year on ${usd(t.amount)} of 401(k) money, or ${t.rate.toFixed(0)}%. ` +
+		? `Traditional saves you ${usd(t.saved)} in tax this year on ${usd(t.amount)} of ${planName(r.people)} money, or ${t.rate.toFixed(0)}%. ` +
 			`Roth comes out ahead if you expect to pay more than ${t.rate.toFixed(0)}% on withdrawals in retirement. Traditional does if you expect less.`
-		: 'Add a 401(k) contribution to compare the two.';
+		: `Add a ${planName(r.people)} contribution to compare the two.`;
 }
 
 const clearMsg = (...ids) => ids.forEach((id) => ($(id).textContent = ''));

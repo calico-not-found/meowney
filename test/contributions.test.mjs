@@ -158,9 +158,11 @@ test('no plan can exceed a legal limit', () => {
 			r = E.compute(s),
 			Y = E.FED[s.year];
 		r.people.forEach((p) => {
-			assert.ok(p.k <= Y.k + (p.age >= 60 && p.age <= 63 ? Y.k60 : p.age >= 50 ? Y.k50 : 0) + 1e-6);
+			const base = Y.k + (p.planType === '403b' ? p.service15 : 0);
+			assert.ok(p.k <= base + (p.age >= 60 && p.age <= 63 ? Y.k60 : p.age >= 50 ? Y.k50 : 0) + 1e-6);
 			assert.ok(p.ira <= Y.ira + (p.age >= 50 ? Y.ira50 : 0) + 1e-6);
-			assert.ok(Math.min(p.k, Y.k) + p.match <= Y.kTotal + 1e-6);
+			assert.ok(Math.min(p.k, base) + p.match + p.employer + p.after <= Y.kTotal + 1e-6);
+			assert.ok(p.k + p.after <= p.salary + 1e-6);
 		});
 		assert.ok(r.hsa <= r.hsaLimit + 1e-6);
 	}

@@ -1,6 +1,6 @@
 // Turns a plan into files and back. Imported files may come from anyone, so nothing in them is trusted.
 import { cleanState, droppedState } from './inputs.js';
-import { compute } from './calculate.js';
+import { compute, planName } from './calculate.js';
 import { budgetSummary } from './budget.js';
 
 const FORMAT = 'meowney-plan',
@@ -43,6 +43,7 @@ const cell = (value) => {
 const total = (r, key) => r.people.reduce((sum, p) => sum + p[key], 0);
 export function toSpreadsheet(s) {
 	const r = compute(s);
+	const plan = planName(r.people);
 	const row = (section, name, yearly) => [section, name, yearly / 12, yearly];
 	const rows = [
 		['Section', 'Item', 'Monthly', 'Yearly'],
@@ -51,9 +52,9 @@ export function toSpreadsheet(s) {
 		row('Taxes', 'Social Security and Medicare', r.fica),
 		row('Taxes', 'State income tax', r.state),
 		row('Taxes', 'State paid leave', r.programs),
-		row('Saved from pay', 'Pre-tax 401(k)', total(r, 'kTrad')),
-		row('Saved from pay', 'Roth 401(k)', total(r, 'kRoth')),
-		row('Saved from pay', 'After-tax 401(k)', r.after),
+		row('Saved from pay', 'Pre-tax ' + plan, total(r, 'kTrad')),
+		row('Saved from pay', 'Roth ' + plan, total(r, 'kRoth')),
+		row('Saved from pay', 'After-tax ' + plan, r.after),
 		row('Saved from pay', 'IRA', r.ira),
 		row('Saved from pay', 'HSA', r.hsa),
 		row('Other deductions', 'Other deductions', r.other),

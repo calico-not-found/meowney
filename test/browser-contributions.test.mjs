@@ -172,3 +172,21 @@ ui('pre-tax and Roth 401(k) can be typed as percent or dollars, or moved with th
 	await type(split('rothPct'), '5');
 	assert.deepEqual(await shown(), [0, 0, 5, 4250]);
 });
+
+ui('choosing a 403(b) renames the page and offers the 15-year rule', async () => {
+	const shown = () => ev("document.getElementById('service0').checkVisibility()");
+	assert.equal(await shown(), false);
+	await choose(at('k', 'planType'), '403b');
+	assert.equal(await shown(), true);
+	await type(at('k', 'service15'), '3000');
+	await type(at('k', 'employerPct'), '5');
+	await click(at('max', 'kPct'));
+	assert.equal(await dollars('kPct'), 28500);
+	assert.match(await text('kInfo0'), /\$28,500 maximum\. Your employer adds \$6,800/); // 5% plus the 3% match
+	for (const id of ['flow', 'limits', 'steps', 'catSay', 'rothAdvice', 'stepsNote'])
+		assert.doesNotMatch(await text(id), /401\(k\)/, id);
+	assert.match(await text('flow'), /Pre-tax 403\(b\)/);
+	await choose(at('k', 'planType'), '401k');
+	assert.equal(await dollars('kPct'), 25500);
+	assert.match(await text('flow'), /Pre-tax 401\(k\)/);
+});

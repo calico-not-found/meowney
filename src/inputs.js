@@ -1,5 +1,5 @@
 // The default plan, and the rules every input must obey.
-import { FED, STATES } from './tax-data.js';
+import { FED, FIXED, STATES } from './tax-data.js';
 
 const categories = (group, names) => names.map((name) => ({ group, name, amount: 0 }));
 
@@ -41,10 +41,13 @@ export const DEFAULTS = {
 			salary: 85000,
 			age: 30,
 			plan: true,
+			planType: '401k',
 			kPct: 10,
 			rothShare: 0,
 			matchRate: 50,
 			matchUpTo: 6,
+			employerPct: 0,
+			service15: 0,
 			afterTax: false,
 			afterPct: 0,
 			iraPct: 5,
@@ -55,10 +58,13 @@ export const DEFAULTS = {
 			salary: 0,
 			age: 30,
 			plan: false,
+			planType: '401k',
 			kPct: 0,
 			rothShare: 0,
 			matchRate: 0,
 			matchUpTo: 0,
+			employerPct: 0,
+			service15: 0,
 			afterTax: false,
 			afterPct: 0,
 			iraPct: 0,
@@ -105,9 +111,14 @@ export const RULES = {
 	afterPct: percent,
 	iraPct: percent,
 	matchUpTo: percent,
+	// Employer money that doesn't depend on what the person puts in.
+	employerPct: percent,
+	// Extra 403(b) room from the 15-year rule. It depends on past contributions, so people enter what their plan allows.
+	service15: { min: 0, max: FIXED.service15 },
 	matchRate: { min: 0, max: 200 },
 	iraBalance: money,
 	plan: { flag: true },
+	planType: { choices: ['401k', '403b'] },
 	afterTax: { flag: true },
 	group: { choices: ['needs', 'wants', 'savings'] },
 	name: { maxLength: 40 },

@@ -56,9 +56,18 @@ function oklahomaTax(s, O, { people, agi, converted, earned, federalChild }) {
 	};
 }
 
-// 401(k) money: what the employee puts in, the employer match, and after-tax money converted to Roth.
+// What to call the workplace plans of these people.
+export function planName(people) {
+	const types = new Set(people.filter((p) => p.plan).map((p) => p.planType));
+	return types.size === 2 ? '401(k)/403(b)' : types.has('403b') ? '403(b)' : '401(k)';
+}
+
+// 401(k) or 403(b) money: the employee's, the employer's, and after-tax money converted to Roth.
+// Both plans follow the same rules, except that only a 403(b) can have the 15-year rule.
 function workplacePlan(p, Y) {
-	const { base, catchup } = k401Limits(p.age, Y);
+	const { base: standard, catchup } = k401Limits(p.age, Y);
+	// Money over the standard limit uses the 15-year amount first, then the age 50 catch-up.
+	const base = standard + (p.planType === '403b' ? p.service15 : 0);
 	const kLimit = p.plan ? Math.min(base + catchup, p.salary) : 0;
 	const k = Math.min((p.kPct / 100) * p.salary, kLimit);
 	// High earners' catch-up dollars must be Roth.
@@ -68,12 +77,14 @@ function workplacePlan(p, Y) {
 
 	// Everything except catch-up shares one cap: the plan total or all of your pay, whichever is less.
 	const room = p.plan ? pos(Math.min(Y.kTotal, p.salary) - Math.min(k, base)) : 0;
-	const matchPay = (Math.min(p.salary, Y.compCap) * p.matchUpTo) / 100;
-	const match = Math.min((Math.min(k, matchPay) * p.matchRate) / 100, room);
+	const employerPay = Math.min(p.salary, Y.compCap),
+		employer = Math.min((employerPay * p.employerPct) / 100, room);
+	const matchPay = (employerPay * p.matchUpTo) / 100;
+	const match = Math.min((Math.min(k, matchPay) * p.matchRate) / 100, room - employer);
 	const missedMatch = p.plan ? (pos(Math.min(matchPay, kLimit) - k) * p.matchRate) / 100 : 0;
-	const afterLimit = p.afterTax ? Math.min(room - match, p.salary - k) : 0;
+	const afterLimit = p.afterTax ? Math.min(room - employer - match, p.salary - k) : 0;
 	const after = Math.min((p.afterPct / 100) * p.salary, afterLimit);
-	return { ...p, k, kTrad, kRoth, forcedRoth, kLimit, match, missedMatch, afterLimit, after };
+	return { ...p, k, kTrad, kRoth, forcedRoth, kLimit, employer, match, missedMatch, afterLimit, after };
 }
 
 // Yearly HSA limits. Months without coverage don't count, and employer deposits use up the same limit.
@@ -232,7 +243,8 @@ export function compute(s) {
 		k: sum(people, (p) => p.k),
 		after: sum(people, (p) => p.after),
 		ira: sum(people, (p) => p.ira),
-		match: sum(people, (p) => p.match)
+		match: sum(people, (p) => p.match),
+		employer: sum(people, (p) => p.employer)
 	};
 	r.taxes = r.federal + r.state + r.fica + r.programs;
 	r.saved = r.k + r.after + r.ira + r.hsa;

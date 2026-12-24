@@ -2,7 +2,7 @@
 
 [![Checks](https://github.com/calico-not-found/meowney/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/calico-not-found/meowney/actions/workflows/checks.yml)
 
-The lucky cat paycheck calculator. It shows your monthly take-home pay, how much you can put into a 401(k), IRA and HSA, and what's left for your budget.
+The lucky cat paycheck calculator. It shows your monthly take-home pay, how much you can put into a 401(k) or 403(b), IRA and HSA, and what's left for your budget.
 
 > **Only Massachusetts and Oklahoma are supported right now.** Their state taxes are calculated for you. For any other state, choose "Another state" and enter your own rate. Federal taxes and contribution limits work everywhere in the US.
 

@@ -11,7 +11,7 @@ export function futureValue(start, yearly, rate, years) {
 export function projectSavings(s, r) {
 	const age = s.persons[0].age,
 		years = Math.max(0, s.retireAge - age),
-		yearly = r.saved + r.match + r.hsaEmployer,
+		yearly = r.saved + r.match + r.employer + r.hsaEmployer,
 		at = (n) => futureValue(s.nestEgg, yearly, s.returnPct / 100, n);
 	const total = at(years),
 		added = yearly * years;

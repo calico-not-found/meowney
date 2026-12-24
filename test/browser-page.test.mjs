@@ -3,7 +3,18 @@ import { at, choose, click, ev, load, send, size, text, type, ui, value, wait } 
 
 ui('odd input never breaks the page', async () => {
 	await choose('[data-k="state"]', 'other');
-	for (const k of ['salary', 'age', 'kids', 'statePct', 'pretaxMo', 'posttaxMo', 'floor', 'matchRate', 'matchUpTo'])
+	for (const k of [
+		'salary',
+		'age',
+		'kids',
+		'statePct',
+		'pretaxMo',
+		'posttaxMo',
+		'floor',
+		'matchRate',
+		'matchUpTo',
+		'employerPct'
+	])
 		for (const v of ['', '-5', '1e3', '999999999999', '1.5', '0']) {
 			await type(`[data-k="${k}"]`, v);
 			const page = await ev(

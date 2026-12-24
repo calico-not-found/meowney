@@ -99,8 +99,8 @@ SOFTWARE.
 						<label>Gross pay, $<input type="number" min="0" step="0.01" id="s-gross" /></label>
 						<label>Federal income tax, $<input type="number" min="0" step="0.01" id="s-fed" /></label>
 						<label>State + local income tax, $<input type="number" min="0" step="0.01" id="s-state" /></label>
-						<label>401(k), $<input type="number" min="0" step="0.01" id="s-k" /></label>
-						<label>After-tax 401(k), $<input type="number" min="0" step="0.01" id="s-after" /></label>
+						<label>401(k) or 403(b), $<input type="number" min="0" step="0.01" id="s-k" /></label>
+						<label>After-tax 401(k) or 403(b), $<input type="number" min="0" step="0.01" id="s-after" /></label>
 						<label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa" /></label>
 						<label>Medical, dental, FSA, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
 						<label>Other after-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
@@ -133,8 +133,8 @@ SOFTWARE.
 						<div class="actions"><button id="max">Max out everything</button></div>
 					</div>
 					<small style="margin-top: 12px"
-						>Accounts fill in this order: employer match, HSA, IRA, the rest of the 401(k), then after-tax
-						401(k).</small
+						>Accounts fill in this order: employer match, HSA, IRA, the rest of the
+						<span data-plan-name="all">401(k)</span>, then after-tax <span data-plan-name="all">401(k)</span>.</small
 					>
 					<div id="fitMsg" role="status"></div>
 				</section>
@@ -202,7 +202,7 @@ SOFTWARE.
 						go up and down. The monthly amount uses the common 4% guideline, before any tax.</small
 					>
 					<div class="contrib" style="margin-top: 14px">
-						<h3>Roth or traditional 401(k)?</h3>
+						<h3>Roth or traditional <span data-plan-name="all">401(k)</span>?</h3>
 						<p id="rothAdvice" style="margin-top: 6px"></p>
 					</div>
 				</details>
@@ -248,7 +248,7 @@ SOFTWARE.
 						</li>
 						<li>
 							Backdoor Roth amounts assume you convert right away, before the money grows. Report them on IRS Form 8606.
-							Not every 401(k) plan allows after-tax contributions, so check with yours.
+							Not every plan allows after-tax contributions, so check with yours.
 						</li>
 						<li>
 							"Take-home" is after IRA deposits, even though you usually make those yourself from your bank account.
@@ -440,8 +440,8 @@ SOFTWARE.
 					<div class="scroll"><table id="limits"></table></div>
 					<div id="limNotes"></div>
 					<small style="margin-top: 10px"
-						>Deadlines: 401(k) money comes from paychecks during the year. You can usually add to an IRA or HSA until
-						the tax filing deadline the next April.</small
+						>Deadlines: <span data-plan-name="all">401(k)</span> money comes from paychecks during the year. You can
+						usually add to an IRA or HSA until the tax filing deadline the next April.</small
 					>
 				</section>
 			</div>

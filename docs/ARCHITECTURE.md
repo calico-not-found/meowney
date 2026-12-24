@@ -40,7 +40,7 @@ Listed in build order. A module may only import from those above it; the build e
 
 ## Order of the calculation
 
-1. **401(k):** employee limit by age, then the match, then after-tax money. Everything except catch-up shares the yearly total cap.
+1. **401(k) or 403(b):** employee limit by age, then employer money (a set percent of pay, then the match), then after-tax money. Everything except catch-up shares the yearly total cap. The two plans differ only in the 403(b) 15-year rule: up to $3,000 more, used before the age 50 catch-up and counted in the total cap. It depends on past contributions, so people enter the amount.
 2. **Premiums, FSA, then HSA:** taken from the first person's pay.
 3. **IRA:** limits depend on income after steps 1 and 2.
 4. **Taxes:** federal, Social Security and Medicare, state, and state paid leave.

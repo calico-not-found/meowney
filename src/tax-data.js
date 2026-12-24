@@ -38,6 +38,7 @@ export const FIXED = {
 	medicare: 1.45,
 	extraMedicare: { rate: 0.9, start: { single: 200000, hoh: 200000, mfj: 250000, mfs: 125000 } },
 	hsa55: 1000,
+	service15: 3000, // most a 403(b) can add in a year after 15 years of service (Pub. 571)
 	dependentCare: { most: 7500, mfs: 3750 }, // per household, from 2026 (Pub. 15-B)
 	// The child credit shrinks by $50 for each $1,000 of income over start.
 	childCredit: { step: 50, start: { single: 200000, hoh: 200000, mfj: 400000, mfs: 200000 } }
