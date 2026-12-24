@@ -1,5 +1,7 @@
 # Meowney 招财猫
 
+[![Checks](https://github.com/calico-not-found/meowney/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/calico-not-found/meowney/actions/workflows/checks.yml)
+
 The lucky cat paycheck calculator. It shows your monthly take-home pay, how much you can put into a 401(k), IRA and HSA, and what's left for your budget.
 
 ## Run it locally
