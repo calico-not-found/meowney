@@ -70,7 +70,7 @@ test('payroll tax skips HSA and premiums but not 401(k) money', () => {
 for (const [name, top, me, expected] of [
 	['no income tax in Texas', { state: 'TX' }, {}, 0],
 	['Pennsylvania taxes 401(k) money', { state: 'PA' }, { kPct: 10 }, 3070],
-	['California taxes HSA money', { state: 'CA', hsaCover: 'self', hsaPct: 100 }, {}, 5070.42],
+	['California taxes HSA money', { state: 'CA', hsaCover: 'self', hsaPct: 100 }, {}, 4910.86],
 	[
 		'New Jersey taxes premiums but not 401(k) money',
 		{ state: 'NJ', pretaxMo: 500 },
@@ -94,6 +94,14 @@ for (const [name, top, me, expected] of [
 	['Indiana 2027 rate applies to joint filers', { state: 'IN', status: 'mfj' }, {}, 2842],
 	['Georgia exemption per child', { state: 'GA', kids: 2 }, { salary: 50000 }, 1497],
 	['Arizona credit per child', { state: 'AZ', kids: 2 }, { salary: 50000 }, 841.25],
+	['California joint, two children', { state: 'CA', status: 'mfj', kids: 2 }, { salary: 150000 }, 4348.24],
+	['California head of household', { state: 'CA', status: 'hoh', kids: 2 }, { salary: 85000 }, 536.05],
+	['Hawaii 2027', { state: 'HI' }, { salary: 85000 }, 4151.23],
+	['Hawaii 2026 head of household', { state: 'HI', year: 2026, status: 'hoh' }, { salary: 85000 }, 3798.43],
+	['Ohio adds a flat $332', { state: 'OH' }, {}, 2299.63],
+	['Ohio charges nothing below its threshold', { state: 'OH' }, { salary: 28000 }, 0],
+	['New Mexico skips the first child', { state: 'NM', status: 'mfj', kids: 2 }, {}, 2340.6],
+	['Head of household uses the larger federal deduction', { state: 'CO', status: 'hoh' }, {}, 3303.3],
 	['Maryland with 3.2% county tax', { state: 'MD', localPct: 3.2 }, { salary: 50000 }, 3401.78]
 ])
 	test(`state tax: ${name}`, () => near(run(top, me).state, expected));
@@ -102,6 +110,8 @@ test('state disability and leave programs respect their wage caps', () => {
 	const at = (state, salary, year = 2027) => run({ state, year }, { salary }).programs;
 	near(at('CA', 300000), 4200);
 	near(at('NY', 300000), 483.01, 0.05);
+	near(at('AK', 100000), 271);
+	near(at('OR', 100000), 700);
 	near(at('NJ', 200000), 1047.28);
 	near(at('RI', 200000), 1200);
 	assert.equal(at('MD', 100000, 2026), 0);
@@ -112,7 +122,8 @@ test('tax tables are well formed', () => {
 	const tables = Object.entries(E.STATES).flatMap(([year, states]) =>
 		Object.entries(states).flatMap(([k, s]) => [
 			[`${year} ${k}`, s.s],
-			[`${year} ${k}`, s.j]
+			[`${year} ${k}`, s.j],
+			[`${year} ${k}`, s.h]
 		])
 	);
 	for (const Y of Object.values(E.FED))
@@ -216,4 +227,26 @@ test('credits and paystub corrections never make a tax negative', () => {
 	assert.equal(run({ state: 'AZ', kids: 5 }, { salary: 10000 }).state, 0);
 	const r = run({ state: 'CA', adj: { federal: -1e6, state: -1e6 } });
 	assert.deepEqual([r.federal, r.state], [0, 0]);
+});
+
+test('refundable credits: amounts, limits and who can get them', () => {
+	const refund = (...args) => run(...args).refund;
+	const family = refund({ status: 'mfj', kids: 2 }, { salary: 40000 });
+	assert.equal(family.child, 3600);
+	near(family.earned, 5902.98);
+	const parent = refund({ status: 'hoh', kids: 1 }, { salary: 10000 });
+	assert.equal(parent.child, 1125); // 15% of pay over $2,500
+	near(parent.earned, 3400);
+	assert.deepEqual(refund({}, { salary: 10000 }), { child: 0, earned: 685 });
+	const nothing = { child: 0, earned: 0 };
+	assert.deepEqual(refund({}, { salary: 10000, age: 24 }), nothing, 'under 25 without children');
+	assert.deepEqual(refund({ status: 'mfs', kids: 0 }, { salary: 10000 }), nothing);
+	assert.deepEqual(refund({ kids: 2 }, { salary: 0 }), nothing, 'needs earnings');
+	assert.deepEqual(refund({ kids: 2 }, { salary: 150000 }), nothing, 'credit fully used against tax');
+});
+
+test('refundable credits are not counted as take-home', () => {
+	const r = run({ status: 'mfj', kids: 2 }, { salary: 40000 });
+	near(r.net, r.gross - r.taxes - r.saved - r.other);
+	assert.equal(r.federal, 0);
 });

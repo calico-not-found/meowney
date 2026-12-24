@@ -276,6 +276,12 @@ function render() {
 			'good',
 			`You save ${usd(m(r.saved))} a month${r.match > 0 ? ` and your employer adds ${usd(m(r.match))}` : ''}. Because of tax breaks, it lowers your take-home by ${usd(m(cost))}.`
 		);
+	const refund = r.refund.child + r.refund.earned;
+	if (refund > 1)
+		note(
+			'good',
+			`You may also get about ${usd(refund)} back after filing your tax return, from ${[r.refund.child > 1 && 'the child tax credit', r.refund.earned > 1 && 'the earned income credit'].filter(Boolean).join(' and ')}. It isn't part of your monthly take-home.`
+		);
 	if (S.adj.federal || S.adj.state)
 		note(
 			'',

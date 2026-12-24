@@ -62,13 +62,13 @@ The page shows these steps with the person's own numbers, under "How this is cal
 | − Traditional 401(k)                  | $8,500      | Lowers income tax, but not Social Security or Medicare.                       |
 | − Federal income tax                  | $7,324      | $74,700 left after the steps above, less the standard deduction               |
 | − Social Security and Medicare        | $6,365      | Pay less premiums and HSA                                                     |
-| − State income tax                    | $2,764      | The state's own rules. A few states tax some of the contributions above.      |
+| − State income tax                    | $2,641      | The state's own rules. A few states tax some of the contributions above.      |
 | − State disability and leave programs | $1,190      | Pay                                                                           |
 | − Roth 401(k), after-tax 401(k), IRA  | $4,250      | After tax. A traditional IRA may also lower income tax.                       |
-| **= Take-home**                       | **$52,808** | $4,401 a month                                                                |
+| **= Take-home**                       | **$52,931** | $4,411 a month                                                                |
 
 - **Left to plan** is monthly take-home minus every budget category.
-- **The 50/30/20 guideline** uses take-home plus what is saved from pay ($5,463 a month here), so retirement money counts toward the 20%.
+- **The 50/30/20 guideline** uses take-home plus what is saved from pay ($5,473 a month here), so retirement money counts toward the 20%.
 - **Employer match** is in neither figure, because it goes straight into the 401(k).
 - **Paystub corrections** are added to the federal and state income tax steps.
 
@@ -94,6 +94,10 @@ Add tests for behavior, tax rules, security and edge cases. Skip trivial helpers
 
 ## Known simplifications
 
+- California, Hawaii, Ohio, New Mexico and the Alaska and Oregon payroll items were checked against state sources in December 2026. Other states come from the Tax Foundation's table and still need that check.
+- Only California and Hawaii have their own head of household brackets. Other states use their single ones.
+- Alaska's 2027 wage cap wasn't confirmed, so 2026's is used.
+- Refundable credits are shown as a possible refund, never as take-home. Children aged 17 or older aren't counted.
 - State taxes are close estimates. Most 2027 state brackets weren't published when the data was collected, so 2027 starts from 2026 with known changes.
 - No bonuses, self-employment, investment income or itemized deductions.
 - Conversions are taxed by every state with an income tax, although some states exempt part of them.

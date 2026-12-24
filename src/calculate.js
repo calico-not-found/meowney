@@ -33,14 +33,16 @@ function stateTax(s, Y, w) {
 	const rules = STATES[s.year][s.state];
 	if (!rules.s) return 0;
 	const joint = s.status === 'mfj' ? 1 : 0;
-	const { d = [0, 0], x = [0, 0, 0], c = [0, 0, 0], taxes = [], dLoss, dFade, xLoss, stdCredit, fedTax } = rules;
-	const federalStd = Y.std[joint ? 'mfj' : 'single'];
+	const { d = [0, 0], x = [0, 0, 0], xSkip = 0, c = [0, 0, 0], taxes = [], plus = 0 } = rules;
+	const { dLoss, dFade, xLoss, stdCredit, fedTax } = rules;
+	const head = s.status === 'hoh';
+	const federalStd = Y.std[s.status];
 	const deducted = { k: w.kTrad, hsa: w.hsa, premiums: w.pretax, ira: w.iraDeduct };
 	const agi = pos(
 		w.gross + w.converted - sum(Object.keys(deducted), (key) => (taxes.includes(key) ? 0 : deducted[key]))
 	);
 
-	let std = d === 'federal' ? federalStd : d[joint];
+	let std = d === 'federal' ? federalStd : (head && d[2]) || d[joint];
 	if (dLoss) std = pos(std - (dLoss.rate[joint] / 100) * pos(agi - dLoss.start[joint]));
 	if (dFade) std *= 1 - Math.min(1, pos(agi - dFade.start[joint]) / dFade.over[joint]);
 
@@ -51,9 +53,10 @@ function stateTax(s, Y, w) {
 	let credit = c[joint] + s.kids * c[2];
 	if (stdCredit) credit += pos(stdCredit.rate * federalStd - stdCredit.loss * pos(agi - stdCredit.start[joint])) / 100;
 
-	const taxable = pos(agi - std - exempt - s.kids * x[2]);
-	const brackets = (joint && rules.j) || rules.s;
-	return pos(bracketTax(taxable, brackets) - credit) + (taxable * s.localPct) / 100;
+	const taxable = pos(agi - std - exempt - pos(s.kids - xSkip) * x[2]);
+	const brackets = (joint && rules.j) || (head && rules.h) || rules.s;
+	const flat = taxable > brackets[0][0] ? plus : 0;
+	return pos(bracketTax(taxable, brackets) + flat - credit) + (taxable * s.localPct) / 100;
 }
 
 // 401(k) money: what the employee puts in, the employer match, and after-tax money converted to Roth.
@@ -114,8 +117,24 @@ function federalTax(s, Y, people, agi) {
 	const deduction = Y.std[s.status] + seniors * Y.aged[s.status] + seniorDeduction(Y.senior, s.status, seniors, agi);
 	const brackets = Y.starts[s.status].map((start, i) => [start, RATES[i]]);
 	const { step, start } = FIXED.childCredit;
-	const childCredit = pos(s.kids * Y.ctc - step * Math.ceil(pos(agi - start[s.status]) / 1000));
-	return pos(bracketTax(pos(agi - deduction), brackets) - childCredit);
+	return bracketTax(pos(agi - deduction), brackets);
+}
+
+function childCredit(s, Y, agi) {
+	const { step, start } = FIXED.childCredit;
+	return pos(s.kids * Y.ctc - step * Math.ceil(pos(agi - start[s.status]) / 1000));
+}
+
+// Credits paid out even when no tax is owed. They arrive with a tax refund, so take-home leaves them out.
+function refundableCredits(s, Y, people, earned, agi, unusedChildCredit) {
+	const child = Math.min(unusedChildCredit, s.kids * Y.ctcRefund, 0.15 * pos(earned - 2500));
+	const joint = s.status === 'mfj' ? 1 : 0;
+	const [fullAt, full, ...range] = Y.eitc[Math.min(s.kids, 3)];
+	const start = range[joint],
+		end = range[2 + joint];
+	const eligible = s.status !== 'mfs' && (s.kids > 0 || people.some((p) => p.age >= 25 && p.age < 65));
+	const faded = (full * pos(Math.max(agi, earned) - start)) / (end - start);
+	return { child, earned: eligible ? pos(full * Math.min(1, earned / fullAt) - faded) : 0 };
 }
 
 // Social Security and Medicare. wages has one entry per person, because the Social Security cap is per person.
@@ -151,7 +170,9 @@ export function compute(s) {
 	const converted = sum(people, (p) => p.converted);
 
 	const agi = pos(magi - iraDeduct + converted);
-	const federal = federalTax(s, Y, people, agi);
+	const taxBeforeCredit = federalTax(s, Y, people, agi),
+		credit = childCredit(s, Y, agi);
+	const federal = pos(taxBeforeCredit - credit);
 	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, converted, federal });
 	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsa : 0)));
 
@@ -165,6 +186,7 @@ export function compute(s) {
 		pretax,
 		converted,
 		posttax: s.posttaxMo * 12,
+		refund: refundableCredits(s, Y, people, magi, agi, pos(credit - taxBeforeCredit)),
 		fica: payrollTax(s, Y, wages),
 		programs: statePrograms(s, Y, people),
 		federal: pos(federal + s.adj.federal),

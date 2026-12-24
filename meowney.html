@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-IrTWgRMmNWF9acg0KSEsrglUVyPxro3d/myt6ztTOKA='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-o2G0FYvYJwrG19JwBTSyBKfCzUGDlAs5tCiVP2VuDFQ='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -809,8 +809,8 @@ li {
 						</li>
 						<li>
 							State tax is an approximation. Where a state hadn't published its figures for the year you pick, it uses
-							the year before, plus changes already signed into law. Head of household uses the state's single brackets,
-							and some state credits and phase-outs are left out.
+							the year before, plus changes already signed into law. Except in California and Hawaii, head of household
+							uses the state's single brackets. Some state credits and phase-outs are left out.
 						</li>
 						<li>
 							It assumes wages are your only income and you take the standard deduction. Side income, investments,
@@ -1037,6 +1037,8 @@ li {
 // Sources: Rev. Proc. 2025-32 / 2026-35, Notice 2025-67 / 2026-66, Rev. Proc. 2025-19 / 2026-24, SSA.
 const RATES = [10, 12, 22, 24, 32, 35, 37];
 // senior: extra deduction at 65+, shrinking by rate % of income over start. The law ends it after 2028: leave it out from 2029.
+// eitc: earned income credit for 0, 1, 2 and 3+ children:
+//   [pay for the full credit, full credit, fades from, joint, gone at, joint]
 // prettier-ignore
 const FED = {
   2026: {
@@ -1044,7 +1046,8 @@ const FED = {
               hoh: [0,17700,67450,105700,201750,256200,640600], mfs: [0,12400,50400,105700,201775,256225,384350] },
     std: { single: 16100, mfj: 32200, hoh: 24150, mfs: 16100 }, aged: { single: 2050, mfj: 1650, hoh: 2050, mfs: 1650 },
     senior: { amount: 6000, rate: 6, start: { single: 75000, hoh: 75000, mfj: 150000 } },
-    ctc: 2200, ssBase: 184500,
+    ctc: 2200, ctcRefund: 1700, ssBase: 184500,
+    eitc: [[8680,664,10860,18140,19540,26820],[13020,4427,23890,31160,51593,58863],[18290,7316,23890,31160,58629,65899],[18290,8231,23890,31160,62974,70244]],
     k: 24500, k50: 8000, k60: 11250, kTotal: 72000, compCap: 360000, rothCatchupWage: 150000,
     ira: 7500, ira50: 1100, hsa: { self: 4400, family: 8750 },
     roth: { single: [153000,168000], hoh: [153000,168000], mfj: [242000,252000], mfs: [0,10000] },
@@ -1055,7 +1058,8 @@ const FED = {
               hoh: [0,18250,69650,109100,208300,264550,661350], mfs: [0,12800,52025,109125,208325,264550,396825] },
     std: { single: 16600, mfj: 33200, hoh: 24925, mfs: 16600 }, aged: { single: 2100, mfj: 1700, hoh: 2100, mfs: 1700 },
     senior: { amount: 6000, rate: 6, start: { single: 75000, hoh: 75000, mfj: 150000 } },
-    ctc: 2300, ssBase: 192300,
+    ctc: 2300, ctcRefund: 1800, ssBase: 192300,
+    eitc: [[8960,685,11210,18730,20164,27684],[13450,4573,24660,32170,53277,60787],[18880,7552,24660,32170,60519,68029],[18880,8496,24660,32170,65002,72512]],
     k: 25500, k50: 8500, k60: 11750, kTotal: 75000, compCap: 375000, rothCatchupWage: 155000,
     ira: 7500, ira50: 1100, hsa: { self: 4500, family: 9000 },
     roth: { single: [158000,173000], hoh: [158000,173000], mfj: [250000,260000], mfs: [0,10000] },
@@ -1075,9 +1079,11 @@ const FIXED = {
 
 // Tax Foundation 2026 table, updated for laws signed later in 2026.
 // Pairs are [single, joint]. Rates in %. A state with only a name has no income tax on wages.
-//   s, j       brackets [start, rate] for single and joint (j only if different)
-//   d          standard deduction, or 'federal' to use the federal one
+//   s, j, h    brackets [start, rate] for single, joint and head of household. Without j or h, s is used.
+//   plus       flat amount owed once income passes the first bracket's start
+//   d          standard deduction (a third number is head of household), or 'federal' to use the federal one
 //   x, c       exemptions and credits [single, joint, per child]
+//   xSkip      number of children who don't get the exemption
 //   taxes      contributions the state still taxes: 'k', 'ira', 'hsa', 'premiums'
 //   dLoss      deduction shrinks by rate of income over start
 //   dFade      deduction fades to zero over a range above start
@@ -1090,13 +1096,19 @@ const STATES_2026 = {
   AK: { n:"Alaska" },
   AZ: { n:"Arizona", s:[[0,2.5]], d:[8350,16700], c:[0,0,100] },
   AR: { n:"Arkansas", s:[[0,2],[4600,3.7]], d:[2470,4940], c:[29,58,29] },
-  CA: { n:"California", s:[[0,1],[11079,2],[26264,4],[41452,6],[57542,8],[72724,9.3],[371479,10.3],[445771,11.3],[742953,12.3],[1000000,13.3]], j:[[0,1],[22158,2],[52528,4],[82904,6],[115084,8],[145448,9.3],[742958,10.3],[891542,11.3],[1000000,12.3],[1485906,13.3]], d:[5540,11080], c:[153,306,153], taxes:['hsa'] },
+  // FTB Tax News, October 2026.
+  CA: { n:"California", s:[[0,1],[11456,2],[27157,4],[42861,6],[59498,8],[75197,9.3],[384109,10.3],[460927,11.3],[768213,12.3],[1000000,13.3]],
+        j:[[0,1],[22912,2],[54314,4],[85722,6],[118996,8],[150394,9.3],[768218,10.3],[921854,11.3],[1000000,12.3],[1536426,13.3]],
+        h:[[0,1],[22927,2],[54316,4],[70018,6],[86654,8],[102356,9.3],[522385,10.3],[626864,11.3],[1000000,12.3],[1044771,13.3]],
+        d:[5900,11800,11800], c:[158,316,491], taxes:['hsa'] },
   CO: { n:"Colorado", s:[[0,4.4]], d:'federal' },
   CT: { n:"Connecticut", s:[[0,2],[10000,4.5],[50000,5.5],[100000,6],[200000,6.5],[250000,6.9],[500000,6.99]], j:[[0,2],[20000,4.5],[100000,5.5],[200000,6],[400000,6.5],[500000,6.9],[1000000,6.99]], x:[15000,24000,0], xLoss:[30000,48000] },
   DE: { n:"Delaware", s:[[2000,2.2],[5000,3.9],[10000,4.8],[20000,5.2],[25000,5.55],[60000,6.6]], d:[3250,6500], c:[110,220,110] },
   FL: { n:"Florida" },
   GA: { n:"Georgia", s:[[0,4.99]], d:[12000,24000], x:[0,0,4000] },
-  HI: { n:"Hawaii", s:[[0,1.4],[9600,3.2],[14400,5.5],[19200,6.4],[24000,6.8],[36000,7.2],[48000,7.6],[125000,7.9],[175000,8.25],[225000,9],[275000,10],[325000,11]], j:[[0,1.4],[19200,3.2],[28800,5.5],[38400,6.4],[48000,6.8],[72000,7.2],[96000,7.6],[250000,7.9],[350000,8.25],[450000,9],[550000,10],[650000,11]], d:[4400,8800], x:[1144,2288,1144] },
+  // Dept. of Taxation Announcement 2024-03.
+  HI: { n:"Hawaii", s:[[0,1.4],[9600,3.2],[14400,5.5],[19200,6.4],[24000,6.8],[36000,7.2],[48000,7.6],[125000,7.9],[175000,8.25],[225000,9],[275000,10],[325000,11]], j:[[0,1.4],[19200,3.2],[28800,5.5],[38400,6.4],[48000,6.8],[72000,7.2],[96000,7.6],[250000,7.9],[350000,8.25],[450000,9],[550000,10],[650000,11]], h:[[0,1.4],[14400,3.2],[21600,5.5],[28800,6.4],[36000,6.8],[54000,7.2],[72000,7.6],[187500,7.9],[262500,8.25],[337500,9],[412500,10],[487500,11]],
+        d:[8000,16000,12000], x:[1144,2288,1144] },
   ID: { n:"Idaho", s:[[4811,5.3]], j:[[9622,5.3]], d:'federal' },
   IL: { n:"Illinois", s:[[0,4.95]], x:[2925,5850,2925] },
   IN: { n:"Indiana", s:[[0,2.95]], x:[1000,2000,1000] },
@@ -1116,11 +1128,11 @@ const STATES_2026 = {
   NV: { n:"Nevada" },
   NH: { n:"New Hampshire" },
   NJ: { n:"New Jersey", s:[[0,1.4],[20000,1.75],[35000,3.5],[40000,5.53],[75000,6.37],[500000,8.97],[1000000,10.75]], j:[[0,1.4],[20000,1.75],[50000,2.45],[70000,3.5],[80000,5.53],[150000,6.37],[500000,8.97],[1000000,10.75]], x:[1000,2000,1500], taxes:['hsa','ira','premiums'] },
-  NM: { n:"New Mexico", s:[[0,1.5],[5500,3.2],[16500,4.3],[33500,4.7],[66500,4.9],[210000,5.9]], j:[[0,1.5],[8000,3.2],[25000,4.3],[50000,4.7],[100000,4.9],[315000,5.9]], d:'federal', x:[0,0,4000] },
+  NM: { n:"New Mexico", s:[[0,1.5],[5500,3.2],[16500,4.3],[33500,4.7],[66500,4.9],[210000,5.9]], j:[[0,1.5],[8000,3.2],[25000,4.3],[50000,4.7],[100000,4.9],[315000,5.9]], d:'federal', x:[0,0,4000], xSkip:1 },
   NY: { n:"New York", s:[[0,3.9],[8500,4.4],[11700,5.15],[13900,5.4],[80650,5.9],[215400,6.85],[1077550,9.65],[5000000,10.3],[25000000,10.9]], j:[[0,3.9],[17150,4.4],[23600,5.15],[27900,5.4],[161550,5.9],[323200,6.85],[2155350,9.65],[5000000,10.3],[25000000,10.9]], d:[8000,16050], x:[0,0,1000] },
   NC: { n:"North Carolina", s:[[0,3.99]], d:[12750,25500] },
   ND: { n:"North Dakota", s:[[48475,1.95],[244825,2.5]], j:[[80975,1.95],[298075,2.5]], d:'federal' },
-  OH: { n:"Ohio", s:[[26050,2.75]], x:[2400,4800,2400] },
+  OH: { n:"Ohio", s:[[26050,2.75]], plus:332, x:[2400,4800,2400] },
   OK: { n:"Oklahoma", s:[[3750,2.5],[4900,3.5],[7200,4.5]], j:[[7500,2.5],[9800,3.5],[14400,4.5]], d:[6350,12700], x:[1000,2000,1000] },
   OR: { n:"Oregon", s:[[0,4.75],[4550,6.75],[11400,8.75],[125000,9.9]], j:[[0,4.75],[9100,6.75],[22800,8.75],[250000,9.9]], d:[2910,5820], c:[256,512,256], fedTax:{ cap:8500, start:[125000,250000], over:[20000,40000] } },
   PA: { n:"Pennsylvania", s:[[0,3.07]], taxes:['k','ira'] },
@@ -1142,8 +1154,11 @@ const STATES_2026 = {
 // prettier-ignore
 const STATES_2027 = {
   ...STATES_2026,
-  HI: { ...STATES_2026.HI, s:[[0,1.4],[9600,2.5],[14400,5],[19200,6.4],[24000,6.8],[36000,7.2],[48000,7.6],[125000,7.9],[175000,8.25],[225000,9],[275000,10],[325000,11],[500000,13]],
-        j:[[0,1.4],[19200,2.5],[28800,5],[38400,6.4],[48000,6.8],[72000,7.2],[96000,7.6],[250000,7.9],[350000,8.25],[450000,9],[550000,10],[650000,11],[1000000,13]] },
+  // Act 24 of 2026 (S.B. 3125).
+  HI: { ...STATES_2026.HI,
+        s:[[0,1.4],[14400,2.5],[19200,5],[24000,6.4],[36000,6.8],[48000,7.2],[125000,7.6],[175000,8.25],[225000,9],[275000,10],[325000,11],[500000,13]],
+        j:[[0,1.4],[28800,2.5],[38400,5],[48000,6.4],[72000,6.8],[96000,7.2],[250000,7.6],[350000,8.25],[450000,9],[550000,10],[650000,11],[1000000,13]],
+        h:[[0,1.4],[21600,2.5],[28800,5],[36000,6.4],[54000,6.8],[72000,7.2],[187500,7.6],[262500,8.25],[337500,9],[412500,10],[487500,11],[750000,13]] },
   IN: { ...STATES_2026.IN, s:[[0,2.9]] }, MS: { ...STATES_2026.MS, s:[[10000,3.75]] }, NC: { ...STATES_2026.NC, s:[[0,3.49]] },
   MT: { ...STATES_2026.MT, s:[[0,4.7],[65000,5.4]], j:[[0,4.7],[130000,5.4]] },
   NE: { ...STATES_2026.NE, s:[[0,2.46],[4130,3.51],[24760,3.99]], j:[[0,2.46],[8250,3.51],[49530,3.99]] },
@@ -1153,13 +1168,13 @@ const STATES_2027 = {
 };
 const STATES = { 2026: STATES_2026, 2027: STATES_2027 };
 
-// Employee-paid state programs (disability, paid leave): [rate %, wage cap]. 'ss' = Social Security wage base.
+// Employee-paid state programs (disability, paid leave, unemployment, Oregon transit): [rate %, wage cap]. 'ss' = Social Security wage base.
 // prettier-ignore
 const PROGRAMS = {
-  2026: { CA:[[1.3]], CO:[[.44,'ss']], CT:[[.5,'ss']], DE:[[.4,'ss']], HI:[[.5,78000]], MA:[[.46,'ss']], ME:[[.5,'ss']], MN:[[.44,185000]],
-          NJ:[[.42,171100],[.425,44800]], NY:[[.432,95349],[.5,6240]], OR:[[.6,'ss']], PA:[[.07]], RI:[[1.1,100000]], WA:[[.8071,'ss'],[.58]] },
-  2027: { CA:[[1.4]], CO:[[.43,'ss']], CT:[[.5,'ss']], DE:[[.4,'ss']], HI:[[.5,81337]], MA:[[.46,'ss']], MD:[[.45,'ss']], ME:[[.5,'ss']], MN:[[.44,192000]],
-          NJ:[[.48,177100],[.425,46400]], NY:[[.452,99958],[.5,6240]], OR:[[.6,'ss']], PA:[[.07]], RI:[[1.2,100000]], WA:[[.8484,'ss'],[.58]] },
+  2026: { AK:[[.5,54200]], CA:[[1.3]], CO:[[.44,'ss']], CT:[[.5,'ss']], DE:[[.4,'ss']], HI:[[.5,78000]], MA:[[.46,'ss']], ME:[[.5,'ss']], MN:[[.44,185000]],
+          NJ:[[.42,171100],[.425,44800]], NY:[[.432,95349],[.5,6240]], OR:[[.6,'ss'],[.1]], PA:[[.07]], RI:[[1.1,100000]], WA:[[.8071,'ss'],[.58]] },
+  2027: { AK:[[.5,54200]], CA:[[1.4]], CO:[[.43,'ss']], CT:[[.5,'ss']], DE:[[.4,'ss']], HI:[[.5,81337]], MA:[[.46,'ss']], MD:[[.45,'ss']], ME:[[.5,'ss']], MN:[[.44,192000]],
+          NJ:[[.48,177100],[.425,46400]], NY:[[.452,99958],[.5,6240]], OR:[[.6,'ss'],[.1]], PA:[[.07]], RI:[[1.2,100000]], WA:[[.8484,'ss'],[.58]] },
 };
 
 // Works out taxes, limits and take-home for a plan. Pure: same plan in, same numbers out.
@@ -1196,14 +1211,16 @@ function stateTax(s, Y, w) {
 	const rules = STATES[s.year][s.state];
 	if (!rules.s) return 0;
 	const joint = s.status === 'mfj' ? 1 : 0;
-	const { d = [0, 0], x = [0, 0, 0], c = [0, 0, 0], taxes = [], dLoss, dFade, xLoss, stdCredit, fedTax } = rules;
-	const federalStd = Y.std[joint ? 'mfj' : 'single'];
+	const { d = [0, 0], x = [0, 0, 0], xSkip = 0, c = [0, 0, 0], taxes = [], plus = 0 } = rules;
+	const { dLoss, dFade, xLoss, stdCredit, fedTax } = rules;
+	const head = s.status === 'hoh';
+	const federalStd = Y.std[s.status];
 	const deducted = { k: w.kTrad, hsa: w.hsa, premiums: w.pretax, ira: w.iraDeduct };
 	const agi = pos(
 		w.gross + w.converted - sum(Object.keys(deducted), (key) => (taxes.includes(key) ? 0 : deducted[key]))
 	);
 
-	let std = d === 'federal' ? federalStd : d[joint];
+	let std = d === 'federal' ? federalStd : (head && d[2]) || d[joint];
 	if (dLoss) std = pos(std - (dLoss.rate[joint] / 100) * pos(agi - dLoss.start[joint]));
 	if (dFade) std *= 1 - Math.min(1, pos(agi - dFade.start[joint]) / dFade.over[joint]);
 
@@ -1214,9 +1231,10 @@ function stateTax(s, Y, w) {
 	let credit = c[joint] + s.kids * c[2];
 	if (stdCredit) credit += pos(stdCredit.rate * federalStd - stdCredit.loss * pos(agi - stdCredit.start[joint])) / 100;
 
-	const taxable = pos(agi - std - exempt - s.kids * x[2]);
-	const brackets = (joint && rules.j) || rules.s;
-	return pos(bracketTax(taxable, brackets) - credit) + (taxable * s.localPct) / 100;
+	const taxable = pos(agi - std - exempt - pos(s.kids - xSkip) * x[2]);
+	const brackets = (joint && rules.j) || (head && rules.h) || rules.s;
+	const flat = taxable > brackets[0][0] ? plus : 0;
+	return pos(bracketTax(taxable, brackets) + flat - credit) + (taxable * s.localPct) / 100;
 }
 
 // 401(k) money: what the employee puts in, the employer match, and after-tax money converted to Roth.
@@ -1277,8 +1295,24 @@ function federalTax(s, Y, people, agi) {
 	const deduction = Y.std[s.status] + seniors * Y.aged[s.status] + seniorDeduction(Y.senior, s.status, seniors, agi);
 	const brackets = Y.starts[s.status].map((start, i) => [start, RATES[i]]);
 	const { step, start } = FIXED.childCredit;
-	const childCredit = pos(s.kids * Y.ctc - step * Math.ceil(pos(agi - start[s.status]) / 1000));
-	return pos(bracketTax(pos(agi - deduction), brackets) - childCredit);
+	return bracketTax(pos(agi - deduction), brackets);
+}
+
+function childCredit(s, Y, agi) {
+	const { step, start } = FIXED.childCredit;
+	return pos(s.kids * Y.ctc - step * Math.ceil(pos(agi - start[s.status]) / 1000));
+}
+
+// Credits paid out even when no tax is owed. They arrive with a tax refund, so take-home leaves them out.
+function refundableCredits(s, Y, people, earned, agi, unusedChildCredit) {
+	const child = Math.min(unusedChildCredit, s.kids * Y.ctcRefund, 0.15 * pos(earned - 2500));
+	const joint = s.status === 'mfj' ? 1 : 0;
+	const [fullAt, full, ...range] = Y.eitc[Math.min(s.kids, 3)];
+	const start = range[joint],
+		end = range[2 + joint];
+	const eligible = s.status !== 'mfs' && (s.kids > 0 || people.some((p) => p.age >= 25 && p.age < 65));
+	const faded = (full * pos(Math.max(agi, earned) - start)) / (end - start);
+	return { child, earned: eligible ? pos(full * Math.min(1, earned / fullAt) - faded) : 0 };
 }
 
 // Social Security and Medicare. wages has one entry per person, because the Social Security cap is per person.
@@ -1314,7 +1348,9 @@ function compute(s) {
 	const converted = sum(people, (p) => p.converted);
 
 	const agi = pos(magi - iraDeduct + converted);
-	const federal = federalTax(s, Y, people, agi);
+	const taxBeforeCredit = federalTax(s, Y, people, agi),
+		credit = childCredit(s, Y, agi);
+	const federal = pos(taxBeforeCredit - credit);
 	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, converted, federal });
 	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsa : 0)));
 
@@ -1328,6 +1364,7 @@ function compute(s) {
 		pretax,
 		converted,
 		posttax: s.posttaxMo * 12,
+		refund: refundableCredits(s, Y, people, magi, agi, pos(credit - taxBeforeCredit)),
 		fica: payrollTax(s, Y, wages),
 		programs: statePrograms(s, Y, people),
 		federal: pos(federal + s.adj.federal),
@@ -2134,6 +2171,12 @@ function render() {
 		note(
 			'good',
 			`You save ${usd(m(r.saved))} a month${r.match > 0 ? ` and your employer adds ${usd(m(r.match))}` : ''}. Because of tax breaks, it lowers your take-home by ${usd(m(cost))}.`
+		);
+	const refund = r.refund.child + r.refund.earned;
+	if (refund > 1)
+		note(
+			'good',
+			`You may also get about ${usd(refund)} back after filing your tax return, from ${[r.refund.child > 1 && 'the child tax credit', r.refund.earned > 1 && 'the earned income credit'].filter(Boolean).join(' and ')}. It isn't part of your monthly take-home.`
 		);
 	if (S.adj.federal || S.adj.state)
 		note(
