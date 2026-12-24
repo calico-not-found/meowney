@@ -76,3 +76,25 @@ ui('budget button lands on the requested take-home', async () => {
 	assert.match(await text('fitMsg'), /Enter a lower amount/);
 	assert.equal(await text('hero'), '$4,000');
 });
+
+ui('high earners are pointed to the backdoor Roth, and can max it', async () => {
+	await type(at('k', 'salary'), '300000');
+	assert.match(await text('iraInfo0'), /too high.*Choose Backdoor Roth/);
+	const balanceShown = () => ev("document.getElementById('balance0').getClientRects().length > 0");
+	assert.equal(await balanceShown(), false);
+	await choose(at('k', 'iraType'), 'backdoor');
+	assert.equal(await balanceShown(), true);
+	await click(at('max', 'iraPct'));
+	assert.equal(await value(at('amt', 'iraPct')), '7500');
+	await type(at('k', 'iraBalance'), '22500');
+	assert.match(await text('limNotes'), /\$5,625 of the \$7,500 you convert is taxed/);
+});
+
+ui('after-tax 401(k) appears only when the plan allows it', async () => {
+	const shown = () => ev("document.getElementById('after0').getClientRects().length > 0");
+	assert.equal(await shown(), false);
+	await click(at('k', 'afterTax'));
+	assert.equal(await shown(), true);
+	await type(at('amt', 'afterPct'), '5000');
+	assert.match(await text('flow'), /After-tax 401\(k\)\$417\$5,000/);
+});

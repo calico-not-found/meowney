@@ -100,3 +100,43 @@ test('spreadsheet export adds up, and category names cannot become formulas', ()
 		lines.includes(`"Take-home","Take-home","${(E.compute(s).net / 12).toFixed(2)}","${E.compute(s).net.toFixed(2)}"`)
 	);
 });
+
+test('paystub corrections survive export and import', () => {
+	const stub = E.cleanStub({ freq: 26, gross: 4000, fed: 420, state: 170, k: 400 });
+	const s = E.applyPaystub(plan({ state: 'CA' }), stub).state;
+	assert.notEqual(s.adj.federal, 0);
+	const back = E.fromFile(E.toFile(s)).plan;
+	assert.deepEqual(back.adj, s.adj);
+	assert.equal(E.compute(back).net, E.compute(s).net);
+});
+
+test('the largest plan the page allows can still be imported', () => {
+	const s = E.cleanState({ ...plan(), budget: Array(60).fill(item('savings', E.MAX_MONEY, '🐱'.repeat(40))) });
+	const text = E.toFile(s);
+	assert.ok(Buffer.byteLength(text) < E.MAX_IMPORT_BYTES);
+	assert.deepEqual(E.fromFile(text), { plan: s });
+});
+
+test('a file from before a field existed opens with the default for it', () => {
+	const file = JSON.parse(E.toFile(plan({ state: 'NY' })));
+	delete file.plan.budget;
+	delete file.plan.retireAge;
+	delete file.plan.persons[0].iraBalance;
+	const { plan: s } = E.fromFile(JSON.stringify(file));
+	assert.deepEqual([s.state, s.budget, s.retireAge], ['NY', E.DEFAULTS.budget, E.DEFAULTS.retireAge]);
+	assert.equal(s.persons[0].iraBalance, 0);
+});
+
+test('spreadsheet rows add up to pay before tax', () => {
+	const rng = random(8);
+	for (let n = 0; n < 200; n++) {
+		const rows = E.toSpreadsheet(randomPlan(rng)).split('\r\n').slice(1);
+		let pay = 0,
+			parts = 0;
+		for (const line of rows.filter((l) => l && !l.startsWith('"Budget'))) {
+			const [section, , , yearly] = JSON.parse(`[${line}]`);
+			section === 'Pay' ? (pay += +yearly) : (parts += +yearly);
+		}
+		near(parts, pay, 0.1);
+	}
+});

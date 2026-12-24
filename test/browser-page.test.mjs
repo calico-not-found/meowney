@@ -138,3 +138,14 @@ ui('every state works in both years', async () => {
 		}
 	}
 });
+
+ui('with two incomes, a paystub does not claim to correct income tax', async () => {
+	await choose('[data-k="status"]', 'mfj');
+	await type(at('k', 'salary', 1), '50000');
+	await click('summary');
+	await type('#s-gross', '3000');
+	await type('#s-fed', '300');
+	await click('#applyStub');
+	assert.match(await text('stubMsg'), /still an estimate/);
+	assert.equal(await ev("document.getElementById('clearAdj') === null"), true);
+});

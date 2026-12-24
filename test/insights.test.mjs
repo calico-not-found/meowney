@@ -17,6 +17,7 @@ test('projection counts employer match and splits the total correctly', () => {
 	const p = project({ nestEgg: 20000 }, { kPct: 10 });
 	assert.equal(p.yearly, 13000);
 	near(p.total, 20000 + p.added + p.growth);
+	near(p.monthlyIncome, (p.total * 0.04) / 12);
 	near(p.total, 110320.31 + 1.3 * 903203.07, 0.05);
 	assert.deepEqual(
 		p.ages.map((a) => a.age),

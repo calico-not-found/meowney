@@ -126,6 +126,7 @@ test('tax tables are well formed', () => {
 
 test('every tax year is complete', () => {
 	const [first] = E.RULES.year.choices;
+	assert.equal(E.DEFAULTS.year, Math.max(...E.RULES.year.choices), 'opens on the newest year');
 	const shape = (Y) =>
 		Object.keys(Y)
 			.filter((key) => key !== 'senior')
@@ -185,4 +186,34 @@ test('every dollar is accounted for in 3,000 random plans', () => {
 		);
 		for (const key of ['federal', 'state', 'fica', 'programs', 'k', 'ira', 'hsa', 'match']) assert.ok(r[key] >= 0, key);
 	}
+});
+
+test('premiums and HSA money skip income tax and payroll tax', () => {
+	const base = run();
+	const premiums = run({ pretaxMo: 100 }); // $1,200 a year
+	near(base.federal - premiums.federal, 264); // at 22%
+	near(base.fica - premiums.fica, 91.8); // at 7.65%
+	const hsa = run({ hsaCover: 'self', hsaPct: 4.5 }); // $4,500
+	near(base.federal - hsa.federal, 990);
+	near(base.fica - hsa.fica, 344.25);
+});
+
+test('state deductions that shrink with income: whole below the range, gone above it', () => {
+	const at = (state, salary) => run({ state }, { salary }).state;
+	near(at('WI', 15000), 11.9); // (15,000 - 13,960 - 700) at 3.5%
+	near(at('WI', 200000), 9959.36);
+	near(at('SC', 30000), 298.5);
+	near(at('CT', 20000), 100);
+	near(at('CT', 200000), 10750);
+	near(at('UT', 200000), 8900);
+});
+
+test('the senior deduction shrinks to zero, not below', () => {
+	near(run({}, { age: 70, salary: 300000 }).federal, 66211.5);
+});
+
+test('credits and paystub corrections never make a tax negative', () => {
+	assert.equal(run({ state: 'AZ', kids: 5 }, { salary: 10000 }).state, 0);
+	const r = run({ state: 'CA', adj: { federal: -1e6, state: -1e6 } });
+	assert.deepEqual([r.federal, r.state], [0, 0]);
 });

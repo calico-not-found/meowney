@@ -165,3 +165,13 @@ test('no plan can exceed a legal limit', () => {
 		assert.ok(r.hsa <= r.hsaLimit + 1e-6);
 	}
 });
+
+test('putting in more than the match needs is not counted as missed match', () => {
+	assert.equal(run({}, { kPct: 20 }).people[0].missedMatch, 0);
+});
+
+test('401(k) and after-tax money both use up pay that an IRA could take', () => {
+	const p = run({}, { salary: 20000, kPct: 50, afterTax: true, afterPct: 30, iraPct: 100, matchRate: 0 }).people[0];
+	near(p.k + p.after, 16000);
+	near(p.ira, 4000);
+});

@@ -77,3 +77,28 @@ ui('looking ahead responds to age, savings and growth', async () => {
 	assert.equal(await money('growthTotal'), 100000 + 35 * 15300);
 	assert.match(await text('rothAdvice'), /Traditional saves you/);
 });
+
+ui('an imported file cannot add HTML, and is not saved without permission', async () => {
+	const file = join(await downloads(), 'hostile.json');
+	const budget = [{ group: 'needs', name: '<img src=x onerror=alert(1)>', amount: 5 }];
+	writeFileSync(file, JSON.stringify({ format: 'meowney-plan', version: 1, plan: { state: '<b>NY</b>', budget } }));
+	await uploadFile('#importFile', file);
+	assert.equal(await value(field(0, 'name')), '<img src=x onerror=alert(1)>');
+	assert.equal(await ev("document.querySelectorAll('img, #budget b').length"), 0);
+	assert.equal(await value('[data-k="state"]'), 'CA');
+	assert.equal(await ev('localStorage.length'), 0);
+});
+
+ui('files that are too large or from another version say so, and the same file can be tried again', async () => {
+	const dir = await downloads();
+	const file = join(dir, 'other.json');
+	writeFileSync(file, ' '.repeat(100_001));
+	await uploadFile('#importFile', file);
+	assert.match(await text('transferMsg'), /too large/);
+	writeFileSync(file, '{"format":"meowney-plan","version":2,"plan":{}}');
+	await uploadFile('#importFile', file);
+	assert.match(await text('transferMsg'), /different version/);
+	writeFileSync(file, '{"format":"meowney-plan","version":1,"plan":{"state":"TX"}}');
+	await uploadFile('#importFile', file);
+	assert.equal(await value('[data-k="state"]'), 'TX');
+});
