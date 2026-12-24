@@ -28,3 +28,21 @@ export function traditionalSavings(s) {
 	const saved = as('roth').taxes - traditional.taxes;
 	return { amount, saved, rate: (saved / amount) * 100 };
 }
+
+// Every step from pay to take-home, in the order it is worked out. The amounts add up to exactly r.gross - r.net.
+export function paySteps(r) {
+	const beforeTax = r.people.reduce((total, p) => total + p.kTrad, 0);
+	return [
+		['premiums', r.pretax],
+		['hsa', r.hsa],
+		['k', beforeTax],
+		['federal', r.federal],
+		['fica', r.fica],
+		['state', r.state],
+		['programs', r.programs],
+		['rothK', r.k - beforeTax],
+		['after', r.after],
+		['ira', r.ira],
+		['posttax', r.posttax]
+	].filter(([, amount]) => amount > 0.5);
+}

@@ -51,6 +51,27 @@ Listed in build order. A module may only import from those above it; the build e
 
 **Filling accounts** goes in this order: match, HSA, IRA, the rest of the 401(k), after-tax 401(k). It stops at the take-home target.
 
+## From pay to budget
+
+The page shows these steps with the person's own numbers, under "How this is calculated" in the budget. `paySteps` in `insights.js` lists them. The example is the starting plan: single, California, 2027.
+
+| Step                                  | A year      | Worked out on                                                                 |
+| ------------------------------------- | ----------- | ----------------------------------------------------------------------------- |
+| Pay before tax                        | $85,000     |                                                                               |
+| − Health premiums, HSA                | $1,800      | Taken out first. They lower federal income tax, Social Security and Medicare. |
+| − Traditional 401(k)                  | $8,500      | Lowers income tax, but not Social Security or Medicare.                       |
+| − Federal income tax                  | $7,324      | $74,700 left after the steps above, less the standard deduction               |
+| − Social Security and Medicare        | $6,365      | Pay less premiums and HSA                                                     |
+| − State income tax                    | $2,764      | The state's own rules. A few states tax some of the contributions above.      |
+| − State disability and leave programs | $1,190      | Pay                                                                           |
+| − Roth 401(k), after-tax 401(k), IRA  | $4,250      | After tax. A traditional IRA may also lower income tax.                       |
+| **= Take-home**                       | **$52,808** | $4,401 a month                                                                |
+
+- **Left to plan** is monthly take-home minus every budget category.
+- **The 50/30/20 guideline** uses take-home plus what is saved from pay ($5,463 a month here), so retirement money counts toward the 20%.
+- **Employer match** is in neither figure, because it goes straight into the 401(k).
+- **Paystub corrections** are added to the federal and state income tax steps.
+
 ## Security
 
 | Risk                  | Protection                                                                                                     |

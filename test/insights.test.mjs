@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { E, near, plan } from '../tools/engine.mjs';
+import { readFileSync } from 'node:fs';
+import { E, near, plan, random, randomPlan } from '../tools/engine.mjs';
 
 const project = (top, me, spouse) => {
 	const s = plan(top, me, spouse);
@@ -39,4 +40,33 @@ test('Roth or traditional: savings follow the tax bracket, whichever type is cho
 	}
 	near(E.traditionalSavings(plan({ state: 'NC' }, { kPct: 10 })).rate, 25.49);
 	assert.equal(E.traditionalSavings(plan()), null);
+});
+
+test('the steps from pay to take-home add up, for any plan', () => {
+	const rng = random(21);
+	for (let n = 0; n < 1000; n++) {
+		const r = E.compute(randomPlan(rng));
+		const total = E.paySteps(r).reduce((sum, [, amount]) => sum + amount, 0);
+		near(r.gross - total, r.net, 6); // steps under 50 cents are left out
+	}
+});
+
+test('the example in the architecture doc matches the calculator', () => {
+	const doc = readFileSync(new URL('../docs/ARCHITECTURE.md', import.meta.url), 'utf8');
+	const r = E.compute({ ...E.cleanState(E.DEFAULTS), year: 2027 });
+	for (const amount of [
+		r.gross,
+		r.pretax,
+		r.k,
+		r.federal,
+		r.agi,
+		r.fica,
+		r.state,
+		r.programs,
+		r.ira,
+		r.net,
+		r.net / 12,
+		(r.net + r.saved) / 12
+	])
+		assert.ok(doc.includes('$' + Math.round(amount).toLocaleString('en-US')), `${amount} is not in the doc`);
 });

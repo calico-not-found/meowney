@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-m1Ni5UR4t+3QbjDjTlhi3uyWa9erE1/WyM175RGQttI='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-IrTWgRMmNWF9acg0KSEsrglUVyPxro3d/myt6ztTOKA='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -540,6 +540,10 @@ li {
 .meter i.over {
 	background: var(--c-tax);
 }
+#stepsCard summary {
+	font-size: 14px;
+	color: var(--link);
+}
 #budgetPeek {
 	float: right;
 }
@@ -755,6 +759,11 @@ li {
 						<button id="budgetToFloor">Use as the take-home I need</button>
 					</div>
 					<p class="mute" id="budgetSub"></p>
+					<details id="stepsCard">
+						<summary>How this is calculated</summary>
+						<div class="scroll"><table id="steps"></table></div>
+						<small id="stepsNote"></small>
+					</details>
 					<div id="budgetMsg" role="status"></div>
 					<div id="budget"></div>
 					<small
@@ -762,20 +771,6 @@ li {
 						rule.</small
 					>
 				</details>
-
-				<section class="card">
-					<h2>Save or load a plan</h2>
-					<div class="buttons">
-						<button id="exportPlan">Export plan</button>
-						<button id="importPlan">Import plan</button>
-						<button id="exportSheet">Export for a spreadsheet</button>
-						<input type="file" id="importFile" accept=".json,application/json" hidden />
-					</div>
-					<small style="margin-top: 8px"
-						>Export makes a file with all your numbers and budget. Import it here later, or on another computer.</small
-					>
-					<div id="transferMsg" role="status"></div>
-				</section>
 
 				<details class="card" id="stubCard">
 					<summary>Match it to my paystub</summary>
@@ -837,6 +832,20 @@ li {
 					</ul>
 					<p class="mute">For planning only. This is not tax advice.</p>
 				</details>
+
+				<section class="card">
+					<h2>Save or load a plan</h2>
+					<div class="buttons">
+						<button id="exportPlan">Export plan</button>
+						<button id="importPlan">Import plan</button>
+						<button id="exportSheet">Export for a spreadsheet</button>
+						<input type="file" id="importFile" accept=".json,application/json" hidden />
+					</div>
+					<small style="margin-top: 8px"
+						>Export makes a file with all your numbers and budget. Import it here later, or on another computer.</small
+					>
+					<div id="transferMsg" role="status"></div>
+				</section>
 			</div>
 
 			<div class="side">
@@ -1304,13 +1313,15 @@ function compute(s) {
 	const iraDeduct = sum(people, (p) => p.iraDeduct);
 	const converted = sum(people, (p) => p.converted);
 
-	const federal = federalTax(s, Y, people, pos(magi - iraDeduct + converted));
+	const agi = pos(magi - iraDeduct + converted);
+	const federal = federalTax(s, Y, people, agi);
 	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, converted, federal });
 	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsa : 0)));
 
 	const r = {
 		gross,
 		magi,
+		agi,
 		people,
 		hsa,
 		hsaLimit,
@@ -1720,6 +1731,24 @@ function traditionalSavings(s) {
 	return { amount, saved, rate: (saved / amount) * 100 };
 }
 
+// Every step from pay to take-home, in the order it is worked out. The amounts add up to exactly r.gross - r.net.
+function paySteps(r) {
+	const beforeTax = r.people.reduce((total, p) => total + p.kTrad, 0);
+	return [
+		['premiums', r.pretax],
+		['hsa', r.hsa],
+		['k', beforeTax],
+		['federal', r.federal],
+		['fica', r.fica],
+		['state', r.state],
+		['programs', r.programs],
+		['rothK', r.k - beforeTax],
+		['after', r.after],
+		['ira', r.ira],
+		['posttax', r.posttax]
+	].filter(([, amount]) => amount > 0.5);
+}
+
 // Turns a plan into files and back. Imported files may come from anyone, so nothing in them is trusted.
 
 const FORMAT = 'meowney-plan',
@@ -1995,6 +2024,7 @@ function render() {
 
 	renderBudget(S, r);
 	renderOutlook(r);
+	renderSteps(r);
 
 	$('heroLab').textContent = joint ? 'Household monthly take-home' : 'Monthly take-home';
 	$('hero').textContent = usd(m(r.net));
@@ -2152,6 +2182,41 @@ function render() {
 			);
 	});
 	$('limNotes').innerHTML = notes.map((t) => `<small style="margin-top:10px">${t}</small>`).join('');
+}
+
+function renderSteps(r) {
+	const adjusted = S.adj.federal || S.adj.state ? ' Adjusted to match your paystub.' : '';
+	const about = {
+		premiums: ['Health premiums and other pre-tax', 'Taken out before federal tax.'],
+		hsa: ['HSA', 'Taken out before federal tax.'],
+		k: ['Traditional 401(k)', 'Lowers income tax, but not Social Security or Medicare.'],
+		federal: ['Federal income tax', `Worked out on ${usd(r.agi)}, less your standard deduction.${adjusted}`],
+		fica: ['Social Security and Medicare', 'Worked out on pay after premiums and HSA only.'],
+		state: [
+			S.localPct ? 'State and local income tax' : 'State income tax',
+			`An estimate, using your state's rules.${adjusted}`
+		],
+		programs: ['State disability and leave programs', 'Required by your state.'],
+		rothK: ['Roth 401(k)', 'No tax break now. Tax-free in retirement.'],
+		after: ['After-tax 401(k)', 'No tax break now.'],
+		ira: ['IRA', 'You usually pay this yourself from your bank account.'],
+		posttax: ['After-tax deductions', 'Taken out after tax.']
+	};
+	const row = (cls, name, why, year) =>
+		`<tr class="${cls}"><td>${name}${why && `<small>${why}</small>`}</td><td>${usd(year / 12)}</td><td>${usd(year)}</td></tr>`;
+	const { planned, left } = budgetSummary(S, r);
+	$('steps').innerHTML =
+		'<tr><th scope="col"></th><th scope="col">Month</th><th scope="col">Year</th></tr>' +
+		row('group', 'Pay before tax', '', r.gross) +
+		paySteps(r)
+			.map(([key, amount]) => row('', '− ' + about[key][0], about[key][1], amount))
+			.join('') +
+		row('total', '= Take-home', '', r.net) +
+		row('', '− Your budget', 'Everything you entered below.', planned * 12) +
+		row('total', '= Left to plan', '', left * 12);
+	$('stepsNote').textContent =
+		`The guidelines below are shares of ${usd((r.net + r.saved) / 12)} a month: your take-home plus the ${usd(r.saved / 12)} you save from your pay.` +
+		(r.match > 0 ? " Your employer's match isn't counted, because it goes straight into your 401(k)." : '');
 }
 
 function renderOutlook(r) {

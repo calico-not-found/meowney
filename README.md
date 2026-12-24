@@ -17,7 +17,7 @@ open meowney.html    # macOS
 - Works out federal, state and payroll taxes for each supported year
 - Shows contribution limits for your age and income, including backdoor and mega backdoor Roth
 - Fills accounts in a sensible order while keeping the take-home you need
-- Plans a monthly budget with your own categories
+- Plans a monthly budget from your take-home, after taxes and savings, with your own categories ([how it's calculated](docs/ARCHITECTURE.md#from-pay-to-budget))
 - Projects savings to retirement, and compares Roth with traditional
 - Corrects its estimate from the numbers on a paystub
 - Exports a plan to a file you can import later, or to a spreadsheet

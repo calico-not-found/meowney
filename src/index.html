@@ -114,6 +114,11 @@
 						<button id="budgetToFloor">Use as the take-home I need</button>
 					</div>
 					<p class="mute" id="budgetSub"></p>
+					<details id="stepsCard">
+						<summary>How this is calculated</summary>
+						<div class="scroll"><table id="steps"></table></div>
+						<small id="stepsNote"></small>
+					</details>
 					<div id="budgetMsg" role="status"></div>
 					<div id="budget"></div>
 					<small
@@ -121,20 +126,6 @@
 						rule.</small
 					>
 				</details>
-
-				<section class="card">
-					<h2>Save or load a plan</h2>
-					<div class="buttons">
-						<button id="exportPlan">Export plan</button>
-						<button id="importPlan">Import plan</button>
-						<button id="exportSheet">Export for a spreadsheet</button>
-						<input type="file" id="importFile" accept=".json,application/json" hidden />
-					</div>
-					<small style="margin-top: 8px"
-						>Export makes a file with all your numbers and budget. Import it here later, or on another computer.</small
-					>
-					<div id="transferMsg" role="status"></div>
-				</section>
 
 				<details class="card" id="stubCard">
 					<summary>Match it to my paystub</summary>
@@ -196,6 +187,20 @@
 					</ul>
 					<p class="mute">For planning only. This is not tax advice.</p>
 				</details>
+
+				<section class="card">
+					<h2>Save or load a plan</h2>
+					<div class="buttons">
+						<button id="exportPlan">Export plan</button>
+						<button id="importPlan">Import plan</button>
+						<button id="exportSheet">Export for a spreadsheet</button>
+						<input type="file" id="importFile" accept=".json,application/json" hidden />
+					</div>
+					<small style="margin-top: 8px"
+						>Export makes a file with all your numbers and budget. Import it here later, or on another computer.</small
+					>
+					<div id="transferMsg" role="status"></div>
+				</section>
 			</div>
 
 			<div class="side">

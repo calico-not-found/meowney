@@ -14,9 +14,10 @@ import {
 	setField,
 	sliderMax
 } from './plan.js';
-import { projectSavings, traditionalSavings } from './insights.js';
+import { paySteps, projectSavings, traditionalSavings } from './insights.js';
 import { MAX_IMPORT_BYTES, fromFile, toFile, toSpreadsheet } from './transfer.js';
 import { $, setValue, showNote, usd } from './page.js';
+import { budgetSummary } from './budget.js';
 import { budgetClick, budgetInput, renderBudget } from './budget-view.js';
 
 const KEY = 'paycheck-planner-v1';
@@ -164,6 +165,7 @@ function render() {
 
 	renderBudget(S, r);
 	renderOutlook(r);
+	renderSteps(r);
 
 	$('heroLab').textContent = joint ? 'Household monthly take-home' : 'Monthly take-home';
 	$('hero').textContent = usd(m(r.net));
@@ -321,6 +323,41 @@ function render() {
 			);
 	});
 	$('limNotes').innerHTML = notes.map((t) => `<small style="margin-top:10px">${t}</small>`).join('');
+}
+
+function renderSteps(r) {
+	const adjusted = S.adj.federal || S.adj.state ? ' Adjusted to match your paystub.' : '';
+	const about = {
+		premiums: ['Health premiums and other pre-tax', 'Taken out before federal tax.'],
+		hsa: ['HSA', 'Taken out before federal tax.'],
+		k: ['Traditional 401(k)', 'Lowers income tax, but not Social Security or Medicare.'],
+		federal: ['Federal income tax', `Worked out on ${usd(r.agi)}, less your standard deduction.${adjusted}`],
+		fica: ['Social Security and Medicare', 'Worked out on pay after premiums and HSA only.'],
+		state: [
+			S.localPct ? 'State and local income tax' : 'State income tax',
+			`An estimate, using your state's rules.${adjusted}`
+		],
+		programs: ['State disability and leave programs', 'Required by your state.'],
+		rothK: ['Roth 401(k)', 'No tax break now. Tax-free in retirement.'],
+		after: ['After-tax 401(k)', 'No tax break now.'],
+		ira: ['IRA', 'You usually pay this yourself from your bank account.'],
+		posttax: ['After-tax deductions', 'Taken out after tax.']
+	};
+	const row = (cls, name, why, year) =>
+		`<tr class="${cls}"><td>${name}${why && `<small>${why}</small>`}</td><td>${usd(year / 12)}</td><td>${usd(year)}</td></tr>`;
+	const { planned, left } = budgetSummary(S, r);
+	$('steps').innerHTML =
+		'<tr><th scope="col"></th><th scope="col">Month</th><th scope="col">Year</th></tr>' +
+		row('group', 'Pay before tax', '', r.gross) +
+		paySteps(r)
+			.map(([key, amount]) => row('', '− ' + about[key][0], about[key][1], amount))
+			.join('') +
+		row('total', '= Take-home', '', r.net) +
+		row('', '− Your budget', 'Everything you entered below.', planned * 12) +
+		row('total', '= Left to plan', '', left * 12);
+	$('stepsNote').textContent =
+		`The guidelines below are shares of ${usd((r.net + r.saved) / 12)} a month: your take-home plus the ${usd(r.saved / 12)} you save from your pay.` +
+		(r.match > 0 ? " Your employer's match isn't counted, because it goes straight into your 401(k)." : '');
 }
 
 function renderOutlook(r) {

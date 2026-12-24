@@ -116,3 +116,18 @@ ui('the budget folds away but still shows what is left', async () => {
 	await click('#budgetCard summary');
 	assert.equal(await value(field(0, 'amount')), '1500');
 });
+
+ui('the calculation behind the budget is shown step by step and adds up', async () => {
+	await type(field(0, 'amount'), '1500');
+	await click('#stepsCard summary');
+	const rows = JSON.parse(
+		await ev(
+			"JSON.stringify([...document.querySelectorAll('#steps tr')].slice(1).map(r => [...r.cells].map(c => c.innerText)))"
+		)
+	).map(([name, , year]) => [name, +year.replace('−', '-').replace(/[$,]/g, '')]);
+	const at = (start) => rows.findIndex(([name]) => name.startsWith(start));
+	const minus = (from, to) => rows.slice(from, to).reduce((sum, [, amount]) => sum + amount, 0);
+	assert.ok(Math.abs(rows[0][1] - minus(1, at('= Take-home')) - rows[at('= Take-home')][1]) <= 5);
+	assert.ok(at('− Federal income tax') > at('− Traditional 401(k)'));
+	assert.ok(Math.abs(rows.at(-1)[1] / 12 - (await money('budgetLeft'))) <= 1);
+});

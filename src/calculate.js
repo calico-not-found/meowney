@@ -150,13 +150,15 @@ export function compute(s) {
 	const iraDeduct = sum(people, (p) => p.iraDeduct);
 	const converted = sum(people, (p) => p.converted);
 
-	const federal = federalTax(s, Y, people, pos(magi - iraDeduct + converted));
+	const agi = pos(magi - iraDeduct + converted);
+	const federal = federalTax(s, Y, people, agi);
 	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, converted, federal });
 	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsa : 0)));
 
 	const r = {
 		gross,
 		magi,
+		agi,
 		people,
 		hsa,
 		hsaLimit,

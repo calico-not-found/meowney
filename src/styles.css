@@ -525,6 +525,10 @@ li {
 .meter i.over {
 	background: var(--c-tax);
 }
+#stepsCard summary {
+	font-size: 14px;
+	color: var(--link);
+}
 #budgetPeek {
 	float: right;
 }
