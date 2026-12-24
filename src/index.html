@@ -77,7 +77,7 @@
 						<label>401(k), $<input type="number" min="0" step="0.01" id="s-k" /></label>
 						<label>After-tax 401(k), $<input type="number" min="0" step="0.01" id="s-after" /></label>
 						<label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa" /></label>
-						<label>Medical, dental, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
+						<label>Medical, dental, FSA, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
 						<label>Other after-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
 					</div>
 					<button class="main" id="applyStub">Use these numbers</button>
@@ -144,6 +144,15 @@
 							>
 						</div>
 						<small id="hsaInfo"></small>
+					</div>
+					<div class="contrib">
+						<h3>FSA</h3>
+						<small>Only if your employer offers one. You choose the amount during benefits enrollment.</small>
+						<div class="grid" style="margin-top: 10px">
+							<label>Health FSA, $ a year<input type="number" step="100" data-k="fsaHealth" /></label>
+							<label>Dependent care FSA, $ a year<input type="number" step="100" data-k="fsaCare" /></label>
+						</div>
+						<small id="fsaInfo" style="margin-top: 8px"></small>
 					</div>
 					<div class="contrib grid">
 						<label

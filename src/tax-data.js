@@ -14,7 +14,7 @@ export const FED = {
     ctc: 2200, ctcRefund: 1700, ssBase: 184500,
     eitc: [[8680,664,10860,18140,19540,26820],[13020,4427,23890,31160,51593,58863],[18290,7316,23890,31160,58629,65899],[18290,8231,23890,31160,62974,70244]],
     k: 24500, k50: 8000, k60: 11250, kTotal: 72000, compCap: 360000, rothCatchupWage: 150000,
-    ira: 7500, ira50: 1100, hsa: { self: 4400, family: 8750 },
+    ira: 7500, ira50: 1100, hsa: { self: 4400, family: 8750 }, fsa: 3400,
     roth: { single: [153000,168000], hoh: [153000,168000], mfj: [242000,252000], mfs: [0,10000] },
     trad: { single: [81000,91000], hoh: [81000,91000], mfj: [129000,149000], mfs: [0,10000] }, tradSpouse: [242000,252000],
   },
@@ -26,7 +26,7 @@ export const FED = {
     ctc: 2300, ctcRefund: 1800, ssBase: 192300,
     eitc: [[8960,685,11210,18730,20164,27684],[13450,4573,24660,32170,53277,60787],[18880,7552,24660,32170,60519,68029],[18880,8496,24660,32170,65002,72512]],
     k: 25500, k50: 8500, k60: 11750, kTotal: 75000, compCap: 375000, rothCatchupWage: 155000,
-    ira: 7500, ira50: 1100, hsa: { self: 4500, family: 9000 },
+    ira: 7500, ira50: 1100, hsa: { self: 4500, family: 9000 }, fsa: 3500,
     roth: { single: [158000,173000], hoh: [158000,173000], mfj: [250000,260000], mfs: [0,10000] },
     trad: { single: [83000,93000], hoh: [83000,93000], mfj: [133000,153000], mfs: [0,10000] }, tradSpouse: [250000,260000],
   },
@@ -38,6 +38,7 @@ export const FIXED = {
 	medicare: 1.45,
 	extraMedicare: { rate: 0.9, start: { single: 200000, hoh: 200000, mfj: 250000, mfs: 125000 } },
 	hsa55: 1000,
+	dependentCare: { most: 7500, mfs: 3750 }, // per household, from 2026 (Pub. 15-B)
 	// The child credit shrinks by $50 for each $1,000 of income over start.
 	childCredit: { step: 50, start: { single: 200000, hoh: 200000, mfj: 400000, mfs: 200000 } }
 };
@@ -52,6 +53,7 @@ const STATES_2026 = {
         payrollTaxCap: 2000, // deduction for Social Security and Medicare, per person
         // No tax up to a threshold, then at most rate % of income above it until upTo times the threshold.
         lowIncome: { single: 8000, family: 7600, rate: 10, upTo: 1.75 },
+        dependentCare: { most: 5000, mfs: 2500 }, // follows the federal law of January 1, 2024 (c. 62 s. 1)
         youngChild: 440, eitcShare: 40, leave: .46 },
   // Oklahoma 2026 Form 511 instructions.
   OK: { n: 'Oklahoma',

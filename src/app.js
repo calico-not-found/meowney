@@ -116,6 +116,12 @@ function render() {
 	$('statePctRow').hidden = $('statePctHint').hidden = S.state !== 'other';
 	$('youngRow').hidden = S.state !== 'MA' || S.kids === 0;
 	$('hsaRow').hidden = S.hsaCover === 'none';
+	const careReason =
+		joint && r.fsaCareLimit < 7500 ? ", because it can't be more than the lower-paid spouse earns" : '';
+	$('fsaInfo').textContent =
+		`Yearly limits: ${usd(FED[S.year].fsa)} for health, ${usd(r.fsaCareLimit)} for dependent care${careReason}.` +
+		(S.fsaHealth > r.fsaHealth || S.fsaCare > r.fsaCare ? ' Only the amount allowed is counted.' : '') +
+		(r.fsa > 0 ? ' Skips income tax and payroll tax. You can lose money you do not spend in time.' : '');
 	$('hsaSpouseRow').hidden = !(joint && S.hsaCover === 'family' && S.persons[1].age >= 55);
 
 	const show = (i, key) => {
@@ -210,7 +216,18 @@ function render() {
 				['HSA', r.hsa]
 			]
 		],
-		['Other deductions', r.other, 'other']
+		[
+			'Other deductions',
+			r.other,
+			'other',
+			r.fsa > 0
+				? [
+						['Premiums and other pre-tax', r.pretax],
+						['FSA', r.fsa],
+						['After-tax deductions', r.posttax]
+					]
+				: undefined
+		]
 	];
 	const share = (x) => (r.gross > 0 ? ((x / r.gross) * 100).toFixed(0) + '%' : '0%');
 	$('bar').innerHTML = groups
@@ -292,6 +309,11 @@ function render() {
 				`${i ? 'Your spouse is' : 'You are'} missing ${usd(p.missedMatch)} a year of employer match. Contribute at least ${+p.matchUpTo.toFixed(1)}% to the 401(k) to get all of it.`
 			);
 	});
+	if (r.fsaHealth > 0 && S.hsaCover !== 'none')
+		note(
+			'warn',
+			"A regular health FSA usually means you can't contribute to an HSA. A limited one, for dental and vision only, is fine."
+		);
 	const cost = compute(withoutSaving(S)).net - r.net;
 	if (r.saved > 0)
 		note(
@@ -364,6 +386,7 @@ function renderSteps(r) {
 	const adjusted = S.adj.federal || S.adj.state ? ' Adjusted to match your paystub.' : '';
 	const about = {
 		premiums: ['Health premiums and other pre-tax', 'Taken out before federal tax.'],
+		fsa: ['FSA', 'Taken out before federal tax, to pay for health or dependent care costs.'],
 		hsa: [
 			'HSA',
 			S.hsaVia === 'paycheck'
@@ -372,7 +395,7 @@ function renderSteps(r) {
 		],
 		k: ['Traditional 401(k)', 'Lowers income tax, but not Social Security or Medicare.'],
 		federal: ['Federal income tax', `Worked out on ${usd(r.agi)}, less your standard deduction.${adjusted}`],
-		fica: ['Social Security and Medicare', 'Worked out on pay after premiums and paycheck HSA money only.'],
+		fica: ['Social Security and Medicare', 'Worked out on pay after premiums, FSA and paycheck HSA money only.'],
 		state: [
 			'State income tax',
 			(S.state === 'other'

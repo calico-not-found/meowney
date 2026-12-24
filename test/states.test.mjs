@@ -80,3 +80,18 @@ test('plans for a state that was removed ask for a rate instead of using the wro
 	}
 	assert.equal(E.fromFile(E.toFile(plan({ state: 'OK' }))).oldState, undefined);
 });
+
+test('Massachusetts: owing tax never turns into a negative refund', () => {
+	assert.equal(MA().refund.state, 0);
+});
+
+test("Oklahoma's child credit counts the part of the federal credit that is paid out", () => {
+	// 18,650 taxable: 218.50 + 191.25, less 5% of the full 2,300
+	near(OK({ status: 'hoh', kids: 1 }, { salary: 30000 }).state, 294.75);
+});
+
+test("Oklahoma's extra exemption at 65 ignores Roth conversions when checking income", () => {
+	const r = OK({}, { salary: 14500, age: 65, iraType: 'backdoor', iraPct: 10, iraBalance: 13050 });
+	near(r.converted, 1305);
+	near(r.state, 120.73); // 15,805 - 6,350 - 2,000 = 7,455 taxable
+});

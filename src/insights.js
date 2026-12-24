@@ -34,6 +34,7 @@ export function paySteps(r) {
 	const beforeTax = r.people.reduce((total, p) => total + p.kTrad, 0);
 	return [
 		['premiums', r.pretax],
+		['fsa', r.fsa],
 		['hsa', r.hsa],
 		['k', beforeTax],
 		['federal', r.federal],

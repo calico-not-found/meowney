@@ -4,7 +4,10 @@ import { addCategory, budgetSummary, removeCategory, setCategory } from './budge
 import { $, setValue, usd } from './page.js';
 
 const GROUPS = {
-	needs: { title: 'Needs', hint: 'Things you must pay. Leave out health costs already taken from your paycheck.' },
+	needs: {
+		title: 'Needs',
+		hint: 'Things you must pay. Leave out health premiums taken from your paycheck, and costs your FSA pays.'
+	},
 	wants: { title: 'Wants', hint: 'Nice to have' },
 	savings: { title: 'Savings', hint: 'On top of what your paycheck already saves' }
 };

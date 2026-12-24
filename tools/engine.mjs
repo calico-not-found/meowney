@@ -61,6 +61,8 @@ export function randomPlan({ next, pick }) {
 		hsaMonths: pick([1, 6, 12]),
 		hsaVia: pick(['paycheck', 'bank']),
 		hsaSpouse: next() < 0.5,
+		fsaHealth: pick([0, 2000]),
+		fsaCare: pick([0, 7500]),
 		pretaxMo: pick([0, 200]),
 		posttaxMo: pick([0, 50]),
 		persons: [person(), person()]

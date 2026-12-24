@@ -30,8 +30,9 @@ function stateTax(s, Y, w) {
 }
 const aged = (people) => people.filter((p) => p.age >= 65).length;
 
-function massachusettsTax(s, Y, M, { people, wages, agi, iraDeduct, federalEarned }) {
-	const income = agi + iraDeduct; // no deduction for IRA contributions
+function massachusettsTax(s, Y, M, { people, wages, agi, iraDeduct, federalEarned, fsaCare }) {
+	// No deduction for IRA contributions, and a lower limit on dependent care money.
+	const income = agi + iraDeduct + pos(fsaCare - careCap(M.dependentCare, s.status));
 	const payrollTaxes = sum(wages, (w) => Math.min(M.payrollTaxCap, personPayrollTax(w, Y)));
 	const exempt = M.exempt[s.status] + aged(people) * M.aged + s.kids * M.dependent;
 	let tax = bracketTax(pos(income - payrollTaxes - exempt), M.brackets);
@@ -84,6 +85,14 @@ function hsaLimits(s, Y, [me, spouse]) {
 	const hsaOwnLimit = total - hsaEmployer;
 	const spouseExtra = s.hsaSpouse && s.hsaCover === 'family' ? catchUp(spouse) : 0;
 	return { hsaLimit: hsaOwnLimit + spouseExtra, hsaOwnLimit, hsaEmployer };
+}
+
+const careCap = (limits, status) => (status === 'mfs' ? limits.mfs : limits.most);
+// Dependent care money can't be more than what the lower-paid spouse earns.
+function fsaAmounts(s, Y, earners, room) {
+	const fsaCareLimit = Math.min(careCap(FIXED.dependentCare, s.status), ...earners.map((p) => p.salary));
+	const fsaHealth = Math.min(s.fsaHealth, Y.fsa, room);
+	return { fsaHealth, fsaCareLimit, fsaCare: Math.min(s.fsaCare, fsaCareLimit, room - fsaHealth) };
 }
 
 // Adds IRA limits and amounts to each person. magi is household income before any IRA deduction.
@@ -165,13 +174,15 @@ export function compute(s) {
 	const { salary } = earners[0];
 	const pretax = Math.min(s.pretaxMo * 12, salary);
 	const { hsaLimit, hsaOwnLimit, hsaEmployer } = hsaLimits(s, Y, earners);
-	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax);
+	const { fsaHealth, fsaCare, fsaCareLimit } = fsaAmounts(s, Y, earners, salary - pretax);
+	const fsa = fsaHealth + fsaCare;
+	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax - fsa);
 	// Only paycheck deposits skip payroll tax. A spouse's catch-up goes into their own HSA, so it never does here.
 	const hsaPaycheck = s.hsaVia === 'paycheck' ? Math.min(hsa, hsaOwnLimit) : 0;
 
 	const plans = earners.map((p) => workplacePlan(p, Y));
 	const kTrad = sum(plans, (p) => p.kTrad);
-	const magi = pos(gross - pretax - hsa - kTrad);
+	const magi = pos(gross - pretax - fsa - hsa - kTrad);
 	const people = addIras(plans, s, Y, gross, magi);
 	const iraDeduct = sum(people, (p) => p.iraDeduct);
 	const converted = sum(people, (p) => p.converted);
@@ -180,12 +191,22 @@ export function compute(s) {
 	const taxBeforeCredit = federalTax(s, Y, people, agi),
 		credit = childCredit(s, Y, agi);
 	const federal = pos(taxBeforeCredit - credit);
-	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsaPaycheck : 0)));
+	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + fsa + hsaPaycheck : 0)));
 	const earned = magi + hsa - hsaPaycheck;
 	const child = childRefund(s, Y, earned, pos(credit - taxBeforeCredit)),
 		federalEarned = earnedIncomeCredit(s, Y.eitc, people, earned, agi),
 		federalChild = Math.min(credit, taxBeforeCredit) + child;
-	const state = stateTax(s, Y, { people, wages, agi, iraDeduct, converted, earned, federalEarned, federalChild });
+	const state = stateTax(s, Y, {
+		people,
+		wages,
+		agi,
+		iraDeduct,
+		converted,
+		earned,
+		federalEarned,
+		federalChild,
+		fsaCare
+	});
 	const leave = STATES[s.year][s.state].leave ?? 0;
 
 	const r = {
@@ -197,6 +218,10 @@ export function compute(s) {
 		hsaLimit,
 		hsaEmployer,
 		pretax,
+		fsa,
+		fsaHealth,
+		fsaCare,
+		fsaCareLimit,
 		converted,
 		posttax: s.posttaxMo * 12,
 		refund: { child, earned: federalEarned, state: state.refund },
@@ -211,7 +236,7 @@ export function compute(s) {
 	};
 	r.taxes = r.federal + r.state + r.fica + r.programs;
 	r.saved = r.k + r.after + r.ira + r.hsa;
-	r.other = r.pretax + r.posttax;
+	r.other = r.pretax + r.fsa + r.posttax;
 	r.net = r.gross - r.taxes - r.saved - r.other;
 	return r;
 }

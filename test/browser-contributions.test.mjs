@@ -123,3 +123,22 @@ ui('the fill button names the amount it keeps, then keeps it', async () => {
 	assert.equal(await text('hero'), '$4,000');
 	assert.match(await text('fitMsg'), /keep \$4,000 a month/);
 });
+
+ui('FSA amounts lower take-home, stop at the limit and warn about an HSA', async () => {
+	const before = await text('hero');
+	await type('[data-k="fsaHealth"]', '9000');
+	assert.notEqual(await text('hero'), before);
+	assert.match(
+		await text('fsaInfo'),
+		/\$3,500 for health, \$7,500 for dependent care\. Only the amount allowed is counted/
+	);
+	assert.match(await text('flow'), /FSA\$292\$3,500/);
+	assert.doesNotMatch(await text('alerts'), /health FSA/);
+	await choose('[data-k="hsaCover"]', 'self');
+	assert.match(await text('alerts'), /regular health FSA usually means you can't contribute to an HSA/);
+	await choose('[data-k="status"]', 'mfj');
+	assert.match(
+		await text('fsaInfo'),
+		/\$0 for dependent care, because it can't be more than the lower-paid spouse earns/
+	);
+});

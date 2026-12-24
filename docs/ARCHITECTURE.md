@@ -41,7 +41,7 @@ Listed in build order. A module may only import from those above it; the build e
 ## Order of the calculation
 
 1. **401(k):** employee limit by age, then the match, then after-tax money. Everything except catch-up shares the yearly total cap.
-2. **HSA and premiums:** taken from the first person's pay.
+2. **Premiums, FSA, then HSA:** taken from the first person's pay.
 3. **IRA:** limits depend on income after steps 1 and 2.
 4. **Taxes:** federal, Social Security and Medicare, state, and state paid leave.
 5. **Take-home:** pay minus taxes, savings and other deductions.
@@ -59,10 +59,10 @@ The page shows these steps with the person's own numbers, under "How this is cal
 | Step                                 | A year      | Worked out on                                                                 |
 | ------------------------------------ | ----------- | ----------------------------------------------------------------------------- |
 | Pay before tax                       | $85,000     |                                                                               |
-| − Health premiums, HSA               | $1,800      | Taken out first. They lower federal income tax, Social Security and Medicare. |
+| − Health premiums, FSA, HSA          | $1,800      | Taken out first. They lower federal income tax, Social Security and Medicare. |
 | − Traditional 401(k)                 | $8,500      | Lowers income tax, but not Social Security or Medicare.                       |
 | − Federal income tax                 | $7,324      | $74,700 left after the steps above, less the standard deduction               |
-| − Social Security and Medicare       | $6,365      | Pay less premiums and HSA                                                     |
+| − Social Security and Medicare       | $6,365      | Pay less premiums, FSA and HSA                                                |
 | − State income tax                   | $3,415      | $74,700, less the state's own deductions and exemptions                       |
 | − State paid leave                   | $391        | Pay, up to the Social Security wage cap                                       |
 | − Roth 401(k), after-tax 401(k), IRA | $4,250      | After tax. A traditional IRA may also lower income tax.                       |
@@ -74,6 +74,8 @@ The page shows these steps with the person's own numbers, under "How this is cal
 - **Paystub corrections** are added to the federal and state income tax steps.
 
 **HSA:** the limit is reduced for months without coverage and for employer deposits. A spouse aged 55 or older can add their own catch-up on a family plan. Bank deposits lower income tax but not payroll tax. The page mentions the December 1 "last-month rule" but doesn't apply it.
+
+**FSA:** treated as a deduction, not savings, because it is spent within the year. Dependent care money is limited to what the lower-paid spouse earns, and Massachusetts taxes the part above its own lower limit. A paystub's pre-tax total includes FSA money, so it is subtracted there.
 
 ## Security
 
@@ -99,6 +101,7 @@ Add tests for behavior, tax rules, security and edge cases. Skip trivial helpers
 
 - Only Massachusetts and Oklahoma have their own rules. For any other state, people enter a rate, applied to pay after pre-tax contributions. The rules for all states, not fully checked, are in the git history before December 24, 2026.
 - Not published when added: Massachusetts's 2027 surtax threshold and Oklahoma's 2027 instructions. 2026's figures are used.
+- FSAs: employer money, carryover, and the student or disabled spouse exception aren't included. Neither is the federal child care credit.
 - Massachusetts: no rent deduction, or credit for older or disabled dependents. Oklahoma: no child care credit.
 - Refundable credits are shown as a possible refund, never as take-home. Children aged 17 or older aren't counted.
 - No bonuses, self-employment, investment income or itemized deductions.

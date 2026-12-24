@@ -120,7 +120,6 @@ export function applyPaystub(s, stub) {
 	const pct = (x) => (stub.gross > 0 ? (x / stub.gross) * 100 : 0);
 	const out = {
 		...s,
-		pretaxMo: (stub.pre * n) / 12,
 		posttaxMo: (stub.post * n) / 12,
 		hsaPct: pct(stub.hsa),
 		hsaCover: stub.hsa > 0 && s.hsaCover === 'none' ? 'self' : s.hsaCover,
@@ -138,6 +137,8 @@ export function applyPaystub(s, stub) {
 			spouse
 		]
 	};
+	// The stub's pre-tax total already includes FSA money.
+	out.pretaxMo = Math.max(0, stub.pre * n - compute({ ...out, pretaxMo: 0 }).fsa) / 12;
 	// With two incomes one stub can't be compared to the household's tax.
 	const calibrated = !(s.status === 'mfj' && spouse.salary > 0);
 	if (calibrated) {

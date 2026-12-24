@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-SwLXAEZx8EmUJPv1Oqt0IUaMoJ4RU3rFV5TxEUFjyqo='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-WrU+lBd9VOj7+cyUULQq69xWWaYITN0CSdJ3Yi9/GPc='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -752,7 +752,7 @@ details[open] > summary .peek {
 						<label>401(k), $<input type="number" min="0" step="0.01" id="s-k" /></label>
 						<label>After-tax 401(k), $<input type="number" min="0" step="0.01" id="s-after" /></label>
 						<label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa" /></label>
-						<label>Medical, dental, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
+						<label>Medical, dental, FSA, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
 						<label>Other after-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
 					</div>
 					<button class="main" id="applyStub">Use these numbers</button>
@@ -819,6 +819,15 @@ details[open] > summary .peek {
 							>
 						</div>
 						<small id="hsaInfo"></small>
+					</div>
+					<div class="contrib">
+						<h3>FSA</h3>
+						<small>Only if your employer offers one. You choose the amount during benefits enrollment.</small>
+						<div class="grid" style="margin-top: 10px">
+							<label>Health FSA, $ a year<input type="number" step="100" data-k="fsaHealth" /></label>
+							<label>Dependent care FSA, $ a year<input type="number" step="100" data-k="fsaCare" /></label>
+						</div>
+						<small id="fsaInfo" style="margin-top: 8px"></small>
 					</div>
 					<div class="contrib grid">
 						<label
@@ -1122,7 +1131,7 @@ const FED = {
     ctc: 2200, ctcRefund: 1700, ssBase: 184500,
     eitc: [[8680,664,10860,18140,19540,26820],[13020,4427,23890,31160,51593,58863],[18290,7316,23890,31160,58629,65899],[18290,8231,23890,31160,62974,70244]],
     k: 24500, k50: 8000, k60: 11250, kTotal: 72000, compCap: 360000, rothCatchupWage: 150000,
-    ira: 7500, ira50: 1100, hsa: { self: 4400, family: 8750 },
+    ira: 7500, ira50: 1100, hsa: { self: 4400, family: 8750 }, fsa: 3400,
     roth: { single: [153000,168000], hoh: [153000,168000], mfj: [242000,252000], mfs: [0,10000] },
     trad: { single: [81000,91000], hoh: [81000,91000], mfj: [129000,149000], mfs: [0,10000] }, tradSpouse: [242000,252000],
   },
@@ -1134,7 +1143,7 @@ const FED = {
     ctc: 2300, ctcRefund: 1800, ssBase: 192300,
     eitc: [[8960,685,11210,18730,20164,27684],[13450,4573,24660,32170,53277,60787],[18880,7552,24660,32170,60519,68029],[18880,8496,24660,32170,65002,72512]],
     k: 25500, k50: 8500, k60: 11750, kTotal: 75000, compCap: 375000, rothCatchupWage: 155000,
-    ira: 7500, ira50: 1100, hsa: { self: 4500, family: 9000 },
+    ira: 7500, ira50: 1100, hsa: { self: 4500, family: 9000 }, fsa: 3500,
     roth: { single: [158000,173000], hoh: [158000,173000], mfj: [250000,260000], mfs: [0,10000] },
     trad: { single: [83000,93000], hoh: [83000,93000], mfj: [133000,153000], mfs: [0,10000] }, tradSpouse: [250000,260000],
   },
@@ -1146,6 +1155,7 @@ const FIXED = {
 	medicare: 1.45,
 	extraMedicare: { rate: 0.9, start: { single: 200000, hoh: 200000, mfj: 250000, mfs: 125000 } },
 	hsa55: 1000,
+	dependentCare: { most: 7500, mfs: 3750 }, // per household, from 2026 (Pub. 15-B)
 	// The child credit shrinks by $50 for each $1,000 of income over start.
 	childCredit: { step: 50, start: { single: 200000, hoh: 200000, mfj: 400000, mfs: 200000 } }
 };
@@ -1160,6 +1170,7 @@ const STATES_2026 = {
         payrollTaxCap: 2000, // deduction for Social Security and Medicare, per person
         // No tax up to a threshold, then at most rate % of income above it until upTo times the threshold.
         lowIncome: { single: 8000, family: 7600, rate: 10, upTo: 1.75 },
+        dependentCare: { most: 5000, mfs: 2500 }, // follows the federal law of January 1, 2024 (c. 62 s. 1)
         youngChild: 440, eitcShare: 40, leave: .46 },
   // Oklahoma 2026 Form 511 instructions.
   OK: { n: 'Oklahoma',
@@ -1206,8 +1217,9 @@ function stateTax(s, Y, w) {
 }
 const aged = (people) => people.filter((p) => p.age >= 65).length;
 
-function massachusettsTax(s, Y, M, { people, wages, agi, iraDeduct, federalEarned }) {
-	const income = agi + iraDeduct; // no deduction for IRA contributions
+function massachusettsTax(s, Y, M, { people, wages, agi, iraDeduct, federalEarned, fsaCare }) {
+	// No deduction for IRA contributions, and a lower limit on dependent care money.
+	const income = agi + iraDeduct + pos(fsaCare - careCap(M.dependentCare, s.status));
 	const payrollTaxes = sum(wages, (w) => Math.min(M.payrollTaxCap, personPayrollTax(w, Y)));
 	const exempt = M.exempt[s.status] + aged(people) * M.aged + s.kids * M.dependent;
 	let tax = bracketTax(pos(income - payrollTaxes - exempt), M.brackets);
@@ -1260,6 +1272,14 @@ function hsaLimits(s, Y, [me, spouse]) {
 	const hsaOwnLimit = total - hsaEmployer;
 	const spouseExtra = s.hsaSpouse && s.hsaCover === 'family' ? catchUp(spouse) : 0;
 	return { hsaLimit: hsaOwnLimit + spouseExtra, hsaOwnLimit, hsaEmployer };
+}
+
+const careCap = (limits, status) => (status === 'mfs' ? limits.mfs : limits.most);
+// Dependent care money can't be more than what the lower-paid spouse earns.
+function fsaAmounts(s, Y, earners, room) {
+	const fsaCareLimit = Math.min(careCap(FIXED.dependentCare, s.status), ...earners.map((p) => p.salary));
+	const fsaHealth = Math.min(s.fsaHealth, Y.fsa, room);
+	return { fsaHealth, fsaCareLimit, fsaCare: Math.min(s.fsaCare, fsaCareLimit, room - fsaHealth) };
 }
 
 // Adds IRA limits and amounts to each person. magi is household income before any IRA deduction.
@@ -1341,13 +1361,15 @@ function compute(s) {
 	const { salary } = earners[0];
 	const pretax = Math.min(s.pretaxMo * 12, salary);
 	const { hsaLimit, hsaOwnLimit, hsaEmployer } = hsaLimits(s, Y, earners);
-	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax);
+	const { fsaHealth, fsaCare, fsaCareLimit } = fsaAmounts(s, Y, earners, salary - pretax);
+	const fsa = fsaHealth + fsaCare;
+	const hsa = Math.min((s.hsaPct / 100) * salary, hsaLimit, salary - pretax - fsa);
 	// Only paycheck deposits skip payroll tax. A spouse's catch-up goes into their own HSA, so it never does here.
 	const hsaPaycheck = s.hsaVia === 'paycheck' ? Math.min(hsa, hsaOwnLimit) : 0;
 
 	const plans = earners.map((p) => workplacePlan(p, Y));
 	const kTrad = sum(plans, (p) => p.kTrad);
-	const magi = pos(gross - pretax - hsa - kTrad);
+	const magi = pos(gross - pretax - fsa - hsa - kTrad);
 	const people = addIras(plans, s, Y, gross, magi);
 	const iraDeduct = sum(people, (p) => p.iraDeduct);
 	const converted = sum(people, (p) => p.converted);
@@ -1356,12 +1378,22 @@ function compute(s) {
 	const taxBeforeCredit = federalTax(s, Y, people, agi),
 		credit = childCredit(s, Y, agi);
 	const federal = pos(taxBeforeCredit - credit);
-	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsaPaycheck : 0)));
+	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + fsa + hsaPaycheck : 0)));
 	const earned = magi + hsa - hsaPaycheck;
 	const child = childRefund(s, Y, earned, pos(credit - taxBeforeCredit)),
 		federalEarned = earnedIncomeCredit(s, Y.eitc, people, earned, agi),
 		federalChild = Math.min(credit, taxBeforeCredit) + child;
-	const state = stateTax(s, Y, { people, wages, agi, iraDeduct, converted, earned, federalEarned, federalChild });
+	const state = stateTax(s, Y, {
+		people,
+		wages,
+		agi,
+		iraDeduct,
+		converted,
+		earned,
+		federalEarned,
+		federalChild,
+		fsaCare
+	});
 	const leave = STATES[s.year][s.state].leave ?? 0;
 
 	const r = {
@@ -1373,6 +1405,10 @@ function compute(s) {
 		hsaLimit,
 		hsaEmployer,
 		pretax,
+		fsa,
+		fsaHealth,
+		fsaCare,
+		fsaCareLimit,
 		converted,
 		posttax: s.posttaxMo * 12,
 		refund: { child, earned: federalEarned, state: state.refund },
@@ -1387,7 +1423,7 @@ function compute(s) {
 	};
 	r.taxes = r.federal + r.state + r.fica + r.programs;
 	r.saved = r.k + r.after + r.ira + r.hsa;
-	r.other = r.pretax + r.posttax;
+	r.other = r.pretax + r.fsa + r.posttax;
 	r.net = r.gross - r.taxes - r.saved - r.other;
 	return r;
 }
@@ -1418,6 +1454,8 @@ const DEFAULTS = {
 	hsaMonths: 12,
 	hsaVia: 'paycheck',
 	hsaSpouse: false,
+	fsaHealth: 0,
+	fsaCare: 0,
 	pretaxMo: 150,
 	posttaxMo: 0,
 	retireAge: 65,
@@ -1478,6 +1516,8 @@ const RULES = {
 	statePct: { min: 0, max: 15 },
 	salary: money,
 	floor: money,
+	fsaHealth: money,
+	fsaCare: money,
 	pretaxMo: money,
 	posttaxMo: money,
 	retireAge: { min: 30, max: 100, whole: true },
@@ -1691,7 +1731,6 @@ function applyPaystub(s, stub) {
 	const pct = (x) => (stub.gross > 0 ? (x / stub.gross) * 100 : 0);
 	const out = {
 		...s,
-		pretaxMo: (stub.pre * n) / 12,
 		posttaxMo: (stub.post * n) / 12,
 		hsaPct: pct(stub.hsa),
 		hsaCover: stub.hsa > 0 && s.hsaCover === 'none' ? 'self' : s.hsaCover,
@@ -1709,6 +1748,8 @@ function applyPaystub(s, stub) {
 			spouse
 		]
 	};
+	// The stub's pre-tax total already includes FSA money.
+	out.pretaxMo = Math.max(0, stub.pre * n - compute({ ...out, pretaxMo: 0 }).fsa) / 12;
 	// With two incomes one stub can't be compared to the household's tax.
 	const calibrated = !(s.status === 'mfj' && spouse.salary > 0);
 	if (calibrated) {
@@ -1799,6 +1840,7 @@ function paySteps(r) {
 	const beforeTax = r.people.reduce((total, p) => total + p.kTrad, 0);
 	return [
 		['premiums', r.pretax],
+		['fsa', r.fsa],
 		['hsa', r.hsa],
 		['k', beforeTax],
 		['federal', r.federal],
@@ -1939,7 +1981,10 @@ const onOtherTab = (react) =>
 // Draws the budget and reports edits. Category names are typed by people, so they are only ever set as values.
 
 const GROUPS = {
-	needs: { title: 'Needs', hint: 'Things you must pay. Leave out health costs already taken from your paycheck.' },
+	needs: {
+		title: 'Needs',
+		hint: 'Things you must pay. Leave out health premiums taken from your paycheck, and costs your FSA pays.'
+	},
 	wants: { title: 'Wants', hint: 'Nice to have' },
 	savings: { title: 'Savings', hint: 'On top of what your paycheck already saves' }
 };
@@ -2103,6 +2148,12 @@ function render() {
 	$('statePctRow').hidden = $('statePctHint').hidden = S.state !== 'other';
 	$('youngRow').hidden = S.state !== 'MA' || S.kids === 0;
 	$('hsaRow').hidden = S.hsaCover === 'none';
+	const careReason =
+		joint && r.fsaCareLimit < 7500 ? ", because it can't be more than the lower-paid spouse earns" : '';
+	$('fsaInfo').textContent =
+		`Yearly limits: ${usd(FED[S.year].fsa)} for health, ${usd(r.fsaCareLimit)} for dependent care${careReason}.` +
+		(S.fsaHealth > r.fsaHealth || S.fsaCare > r.fsaCare ? ' Only the amount allowed is counted.' : '') +
+		(r.fsa > 0 ? ' Skips income tax and payroll tax. You can lose money you do not spend in time.' : '');
 	$('hsaSpouseRow').hidden = !(joint && S.hsaCover === 'family' && S.persons[1].age >= 55);
 
 	const show = (i, key) => {
@@ -2197,7 +2248,18 @@ function render() {
 				['HSA', r.hsa]
 			]
 		],
-		['Other deductions', r.other, 'other']
+		[
+			'Other deductions',
+			r.other,
+			'other',
+			r.fsa > 0
+				? [
+						['Premiums and other pre-tax', r.pretax],
+						['FSA', r.fsa],
+						['After-tax deductions', r.posttax]
+					]
+				: undefined
+		]
 	];
 	const share = (x) => (r.gross > 0 ? ((x / r.gross) * 100).toFixed(0) + '%' : '0%');
 	$('bar').innerHTML = groups
@@ -2279,6 +2341,11 @@ function render() {
 				`${i ? 'Your spouse is' : 'You are'} missing ${usd(p.missedMatch)} a year of employer match. Contribute at least ${+p.matchUpTo.toFixed(1)}% to the 401(k) to get all of it.`
 			);
 	});
+	if (r.fsaHealth > 0 && S.hsaCover !== 'none')
+		note(
+			'warn',
+			"A regular health FSA usually means you can't contribute to an HSA. A limited one, for dental and vision only, is fine."
+		);
 	const cost = compute(withoutSaving(S)).net - r.net;
 	if (r.saved > 0)
 		note(
@@ -2351,6 +2418,7 @@ function renderSteps(r) {
 	const adjusted = S.adj.federal || S.adj.state ? ' Adjusted to match your paystub.' : '';
 	const about = {
 		premiums: ['Health premiums and other pre-tax', 'Taken out before federal tax.'],
+		fsa: ['FSA', 'Taken out before federal tax, to pay for health or dependent care costs.'],
 		hsa: [
 			'HSA',
 			S.hsaVia === 'paycheck'
@@ -2359,7 +2427,7 @@ function renderSteps(r) {
 		],
 		k: ['Traditional 401(k)', 'Lowers income tax, but not Social Security or Medicare.'],
 		federal: ['Federal income tax', `Worked out on ${usd(r.agi)}, less your standard deduction.${adjusted}`],
-		fica: ['Social Security and Medicare', 'Worked out on pay after premiums and paycheck HSA money only.'],
+		fica: ['Social Security and Medicare', 'Worked out on pay after premiums, FSA and paycheck HSA money only.'],
 		state: [
 			'State income tax',
 			(S.state === 'other'

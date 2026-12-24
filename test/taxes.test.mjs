@@ -128,12 +128,13 @@ test('every dollar is accounted for in 3,000 random plans', () => {
 		const s = randomPlan(rng),
 			r = E.compute(s);
 		near(
-			r.net + r.federal + r.state + r.fica + r.programs + r.k + r.after + r.ira + r.hsa + r.pretax + r.posttax,
+			r.net + r.federal + r.state + r.fica + r.programs + r.k + r.after + r.ira + r.hsa + r.pretax + r.fsa + r.posttax,
 			r.gross,
 			0.01,
 			JSON.stringify(s)
 		);
-		for (const key of ['federal', 'state', 'fica', 'programs', 'k', 'ira', 'hsa', 'match']) assert.ok(r[key] >= 0, key);
+		for (const key of ['federal', 'state', 'fica', 'programs', 'k', 'ira', 'hsa', 'fsa', 'match'])
+			assert.ok(r[key] >= 0, key);
 	}
 });
 
