@@ -163,6 +163,10 @@ ui('pre-tax and Roth 401(k) can be typed as percent or dollars, or moved with th
 	await click(split('share'));
 	const [, trad, , roth] = await shown();
 	assert.ok(Math.abs(trad - 4675) <= 200 && Math.abs(trad + roth - 9350) <= 1, `slider gave ${trad} and ${roth}`);
+	await key('ArrowLeft', 37);
+	assert.ok((await shown())[3] > roth, "sliding toward pre-tax's end gives Roth more of the bar");
+	const ends = [await text('tradShare0'), await text('rothShare0')].map((label) => +label.match(/(\d+)%/)[1]);
+	assert.ok(ends[1] > 0 && ends[0] + ends[1] === 100);
 	await type(at('amt', 'kPct'), '0');
 	assert.equal(await ev(`document.querySelector('${split('share')}').disabled`), true);
 	await type(split('rothPct'), '5');

@@ -47,7 +47,7 @@ const pair = (i, key, name) => {
 };
 const side = (i, kind, name) => {
 	const at = `type="number" min="0" data-p="${i}"`;
-	return `<span>${name}</span><label><input ${at} step="0.5" data-split="${kind}Pct" aria-label="${name} 401(k), percent of pay">%</label><label>$<input ${at} step="100" data-split="${kind}" aria-label="${name} 401(k), dollars a year">a year</label>`;
+	return `<span class="split-key ${kind}">${name}</span><label><input ${at} step="0.5" data-split="${kind}Pct" aria-label="${name} 401(k), percent of pay">%</label><label>$<input ${at} step="100" data-split="${kind}" aria-label="${name} 401(k), dollars a year">a year</label>`;
 };
 $('who').innerHTML = [0, 1]
 	.map(
@@ -68,7 +68,8 @@ $('people').innerHTML = [0, 1]
     <div id="k${i}">${pair(i, 'kPct', '401(k)')}<small id="kInfo${i}"></small>
     <div class="split" role="group" aria-label="Pre-tax and Roth split">
       ${side(i, 'trad', 'Pre-tax')}${side(i, 'roth', 'Roth')}
-      <input type="range" min="0" max="100" step="1" data-p="${i}" data-split="share" aria-label="Move money from pre-tax to Roth, percent that is Roth">
+      <div class="split-bar"><div class="split-ends"><span class="split-key trad" id="tradShare${i}"></span><span class="split-key roth" id="rothShare${i}"></span></div>
+      <input type="range" min="0" max="100" step="1" data-p="${i}" data-split="share" aria-label="Split between pre-tax and Roth"></div>
     </div><small id="splitInfo${i}"></small>
     <div class="grid match" style="margin-top:10px"><label>Employer matches, %<input type="number" min="0" max="200" step="5" data-p="${i}" data-k="matchRate"></label><label>…on up to this % of pay<input type="number" min="0" max="100" step="0.5" data-p="${i}" data-k="matchUpTo"></label></div>
     <small>Your employer's match is in your benefits information. The starting values are only an example.</small>
@@ -176,14 +177,23 @@ function render({ save = true } = {}) {
 			tradPct: ofPay(p.kTrad),
 			roth: Math.round(p.kRoth),
 			rothPct: ofPay(p.kRoth),
-			share: p.k > 0 ? Math.round((p.kRoth / p.k) * 100) : 0
+			// The bar reads left to right, pre-tax then Roth, so the handle sits at the pre-tax share.
+			share: p.k > 0 ? Math.round((p.kTrad / p.k) * 100) : 100
 		};
 		document.querySelectorAll(`[data-p="${i}"][data-split]`).forEach((el) => {
 			el.disabled = !((el.type === 'range' ? p.k : p.kLimit) > 0);
 			setValue(el, split[el.dataset.split]);
 		});
+		const slider = document.querySelector(`[data-p="${i}"][data-split="share"]`),
+			ends = [`Pre-tax ${split.share}%`, `Roth ${100 - split.share}%`];
+		slider.style.setProperty('--split', split.share + '%');
+		slider.setAttribute('aria-valuetext', ends.join(', '));
+		$('tradShare' + i).textContent = ends[0];
+		$('rothShare' + i).textContent = ends[1];
 		$('splitInfo' + i).textContent =
-			'Percentages are of your pay before tax. Drag to move money between the two. They share one limit. Pre-tax lowers your taxes now, and Roth is tax-free in retirement.';
+			p.k > 0
+				? `Drag to divide your ${usd(p.k)}. The boxes show percent of your pay before tax. The full amount goes in either way. Tax on the Roth part comes out of your take-home now, and tax on the pre-tax part comes later, when you withdraw it.`
+				: 'Enter an amount for either one to start.';
 		$('iraInfo' + i).textContent =
 			p.rothLimit <= 0 && p.iraType === 'roth' && r.gross > 0
 				? 'Your income is too high to put money directly into a Roth IRA. Choose Backdoor Roth to see the workaround.'
@@ -509,7 +519,8 @@ document.addEventListener('input', (e) => {
 				parseNumber(el.value)
 			)
 		);
-	if (split) return update(setSplit(S, person, split, parseNumber(el.value)));
+	if (split)
+		return update(setSplit(S, person, split, split === 'share' ? 100 - parseNumber(el.value) : parseNumber(el.value)));
 	const budgeted = budgetInput(S, el);
 	if (budgeted) return update(budgeted);
 	if (!key) return;
