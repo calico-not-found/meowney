@@ -13,10 +13,11 @@ import {
 	setField,
 	sliderMax
 } from './plan.js';
+import { MAX_IMPORT_BYTES, fromFile, toFile, toSpreadsheet } from './transfer.js';
+import { $, setValue, showNote, usd } from './page.js';
+import { budgetClick, budgetInput, renderBudget } from './budget-view.js';
 
-const $ = (id) => document.getElementById(id),
-	KEY = 'paycheck-planner-v1';
-const usd = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+const KEY = 'paycheck-planner-v1';
 let S = cleanState(DEFAULTS),
 	remember = false;
 try {
@@ -89,9 +90,6 @@ document.querySelectorAll('input[type=number][data-k]').forEach((el) => {
 	el.min = rule.min;
 	el.max = rule.max;
 });
-const setVal = (el, v) => {
-	if (el !== document.activeElement || el.type === 'range') el.value = v;
-};
 
 function render() {
 	const r = compute(S),
@@ -104,7 +102,7 @@ function render() {
 
 	document.querySelectorAll('[data-k]').forEach((el) => {
 		const v = holder(el)[el.dataset.k];
-		el.type === 'checkbox' ? (el.checked = v) : setVal(el, typeof v === 'number' ? +v.toFixed(2) : v);
+		el.type === 'checkbox' ? (el.checked = v) : setValue(el, typeof v === 'number' ? +v.toFixed(2) : v);
 	});
 	$('person1').hidden = !joint;
 	$('person0').querySelector('.who').hidden = !joint;
@@ -120,12 +118,12 @@ function render() {
 		document.querySelectorAll(`${at}[data-pct="${key}"]`).forEach((el) => {
 			el.disabled = !(limit > 0);
 			if (el.type === 'range') el.max = cap;
-			setVal(el, el.type === 'range' && atMax ? cap : pct);
+			setValue(el, el.type === 'range' && atMax ? cap : pct);
 		});
 		const dollars = document.querySelector(`${at}[data-amt="${key}"]`),
 			max = document.querySelector(`${at}[data-max="${key}"]`);
 		dollars.disabled = !(limit > 0);
-		setVal(dollars, Math.round(amount));
+		setValue(dollars, Math.round(amount));
 		max.disabled = !(limit > 0) || atMax;
 	};
 	const amountLine = (amount, limit) =>
@@ -161,6 +159,8 @@ function render() {
 		S.hsaCover === 'none'
 			? 'You need a high-deductible health plan to use an HSA. If you have one, choose your coverage.'
 			: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.';
+
+	renderBudget(S, r);
 
 	$('heroLab').textContent = joint ? 'Household monthly take-home' : 'Monthly take-home';
 	$('hero').textContent = usd(m(r.net));
@@ -321,6 +321,8 @@ document.addEventListener('input', (e) => {
 				parseNumber(el.value)
 			)
 		);
+	const budgeted = budgetInput(S, el);
+	if (budgeted) return update(budgeted);
 	if (!key) return;
 	const value =
 		el.type === 'checkbox' ? el.checked : el.type === 'number' || key === 'year' ? parseNumber(el.value) : el.value;
@@ -333,16 +335,29 @@ document.addEventListener('click', (e) => {
 	const { max, p } = e.target.dataset;
 	if (max) update(setContribution(S, +p, max, 'max'));
 	if (e.target.id === 'clearAdj') update({ ...S, adj: NO_ADJ });
+	const budgeted = budgetClick(S, compute(S), e.target);
+	if (budgeted) update(budgeted);
+	if (e.target.dataset.add) document.querySelector(`[data-category="${S.budget.length - 1}"]`)?.focus();
+	if (e.target.id === 'budgetToFloor')
+		showNote(
+			'budgetMsg',
+			'good',
+			`"Take-home I need" is now ${usd(S.floor)}. Use "Save as much as I can" to put the rest to work.`
+		);
+	if (e.target.id === 'undoImport' && beforeImport) {
+		update(beforeImport);
+		beforeImport = null;
+		showNote('transferMsg', '', 'Your earlier numbers are back.');
+	}
 });
 
-const msg = (id, cls, t) => ($(id).innerHTML = `<div class="note ${cls}">${t}</div>`);
 function fit(floor) {
 	const { state, reachable, best } = fillAccounts(S, floor);
 	if (!reachable)
-		return msg('fitMsg', 'warn', `Even with no savings, take-home is ${usd(best)} a month. Enter a lower amount.`);
+		return showNote('fitMsg', 'warn', `Even with no savings, take-home is ${usd(best)} a month. Enter a lower amount.`);
 	update(state);
 	const r = compute(S);
-	msg(
+	showNote(
 		'fitMsg',
 		'good',
 		`${isFull(r) ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`
@@ -366,16 +381,51 @@ $('applyStub').onclick = () => {
 		)
 	);
 	const problem = stubProblem(stub);
-	if (problem) return msg('stubMsg', 'warn', STUB_PROBLEMS[problem]);
+	if (problem) return showNote('stubMsg', 'warn', STUB_PROBLEMS[problem]);
 	const { state, calibrated } = applyPaystub(S, stub);
 	update(state);
-	msg(
+	showNote(
 		'stubMsg',
 		'good',
 		calibrated
 			? 'Done. Your pay, deductions and income taxes now follow your paystub.'
 			: "Done. Your pay and deductions now follow your paystub. Income tax is still an estimate, because one paystub can't show tax for two incomes."
 	);
+};
+// Save a copy to a file, or load one back.
+let beforeImport = null;
+function download(name, type, text) {
+	const link = document.createElement('a');
+	link.href = URL.createObjectURL(new Blob([text], { type }));
+	link.download = name;
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+$('exportPlan').onclick = () => {
+	download('meowney-plan.json', 'application/json', toFile(S));
+	showNote(
+		'transferMsg',
+		'',
+		'Saved to your downloads. It holds your pay and budget, so only share it with people you trust.'
+	);
+};
+// The mark at the start tells Excel the file is UTF-8, so names in any language show correctly.
+$('exportSheet').onclick = () => download('meowney-budget.csv', 'text/csv', '\uFEFF' + toSpreadsheet(S));
+$('importPlan').onclick = () => $('importFile').click();
+const IMPORT_PROBLEMS = {
+	'not-a-plan': "That file isn't a Meowney plan. Choose the .json file you exported.",
+	'too-large': 'That file is too large to be a Meowney plan.',
+	'other-version': 'That plan was made by a different version of Meowney.'
+};
+$('importFile').onchange = async (e) => {
+	const file = e.target.files[0];
+	if (!file) return;
+	const result = file.size > MAX_IMPORT_BYTES ? { problem: 'too-large' } : fromFile(await file.text());
+	e.target.value = ''; // so choosing the same file again still counts as a change
+	if (result.problem) return showNote('transferMsg', 'warn', IMPORT_PROBLEMS[result.problem]);
+	beforeImport = S;
+	update(result.plan);
+	showNote('transferMsg', 'good', 'Your plan is loaded. <button class="link" id="undoImport">Undo</button>');
 };
 $('remember').onchange = (e) => {
 	remember = e.target.checked;
@@ -384,7 +434,7 @@ $('remember').onchange = (e) => {
 $('reset').onclick = () => {
 	remember = $('remember').checked = false;
 	document.querySelectorAll('#stub input').forEach((i) => (i.value = ''));
-	clearMsg('stubMsg');
+	clearMsg('stubMsg', 'budgetMsg', 'transferMsg');
 	update(cleanState(DEFAULTS));
 };
 render();

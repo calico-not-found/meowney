@@ -5,7 +5,7 @@ import { E, plan, random } from '../tools/engine.mjs';
 
 const EVIL = '<img src=x onerror=alert(1)>';
 const PER_PERSON = Object.keys(E.DEFAULTS.persons[0]);
-const TOP = Object.keys(E.DEFAULTS).filter((k) => !['persons', 'adj'].includes(k));
+const TOP = Object.keys(E.DEFAULTS).filter((k) => !['persons', 'adj', 'budget'].includes(k));
 const NUMBERS = [...TOP, ...PER_PERSON].filter((k) => 'min' in E.RULES[k]);
 const read = (s, key) => (PER_PERSON.includes(key) ? s.persons[0][key] : s[key]);
 const save = (key, value) =>
@@ -29,6 +29,11 @@ const holdsOnlyAllowedValues = (s) => {
 				`${key}=${v}`
 			);
 		}
+	for (const item of s.budget) {
+		assert.deepEqual(Object.keys(item), ['group', 'name', 'amount']);
+		assert.ok(E.RULES.group.choices.includes(item.group) && item.amount >= 0 && item.amount <= E.MAX_MONEY);
+		assert.ok(typeof item.name === 'string' && Array.from(item.name).length <= 40);
+	}
 	for (const v of Object.values(s.adj)) assert.ok(Math.abs(v) <= E.MAX_MONEY);
 };
 
@@ -75,7 +80,7 @@ test('random junk always becomes a usable plan', () => {
 				? [
 						() =>
 							Object.fromEntries(
-								[...TOP, ...PER_PERSON, 'adj', 'persons', 'federal', 'extra']
+								[...TOP, ...PER_PERSON, 'adj', 'persons', 'budget', 'name', 'amount', 'group', 'federal', 'extra']
 									.filter(() => next() < 0.6)
 									.map((k) => [k, junk(depth - 1)])
 							),
@@ -88,7 +93,7 @@ test('random junk always becomes a usable plan', () => {
 			r = E.compute(s);
 		holdsOnlyAllowedValues(s);
 		assert.deepEqual(E.cleanState(s), s);
-		assert.doesNotMatch(JSON.stringify(s), /</);
+		assert.doesNotMatch(JSON.stringify({ ...s, budget: 0 }), /</);
 		for (const v of Object.values(r)) if (typeof v === 'number') assert.ok(Number.isFinite(v));
 	}
 });

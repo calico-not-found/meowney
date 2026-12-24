@@ -6,7 +6,9 @@
 		"build": "node tools/build.mjs",
 		"format": "prettier --write .",
 		"lint": "prettier --check . && node tools/build.mjs --check",
-		"test": "node --test"
+		"test": "node --test",
+		"test:unit": "node --test 'test/!(browser-*).test.mjs'",
+		"test:browser": "node --test 'test/browser-*.test.mjs'"
 	},
 	"devDependencies": {
 		"prettier": "3.10.1"

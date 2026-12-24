@@ -142,3 +142,14 @@ export const ui = (name, fn) =>
 		await fn();
 		assert.deepEqual(errors, []);
 	});
+
+// Sends downloads to the test's own temporary folder.
+export const downloads = async () => {
+	await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: profile });
+	return profile;
+};
+export const uploadFile = async (sel, path) => {
+	const { result } = await send('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(sel)})` });
+	await send('DOM.setFileInputFiles', { files: [path], objectId: result.result.objectId });
+	await wait(150);
+};

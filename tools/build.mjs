@@ -4,7 +4,17 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // Each module may only import from the ones before it.
-export const MODULES = ['tax-data.js', 'calculate.js', 'inputs.js', 'plan.js', 'app.js'];
+export const MODULES = [
+	'tax-data.js',
+	'calculate.js',
+	'inputs.js',
+	'plan.js',
+	'budget.js',
+	'transfer.js',
+	'page.js',
+	'budget-view.js',
+	'app.js'
+];
 const OUTPUT = new URL('../meowney.html', import.meta.url);
 export const readSource = (name) => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
 

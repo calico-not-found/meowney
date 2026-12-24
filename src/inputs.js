@@ -1,6 +1,8 @@
 // The default plan, and the rules every input must obey.
 import { FED, STATES } from './tax-data.js';
 
+const categories = (group, names) => names.map((name) => ({ group, name, amount: 0 }));
+
 export const DEFAULTS = {
 	year: 2027,
 	status: 'single',
@@ -13,6 +15,11 @@ export const DEFAULTS = {
 	pretaxMo: 150,
 	posttaxMo: 0,
 	adj: { federal: 0, state: 0 },
+	budget: [
+		...categories('needs', ['Rent or mortgage', 'Utilities', 'Groceries', 'Transportation', 'Insurance', 'Health']),
+		...categories('wants', ['Eating out', 'Fun', 'Shopping', 'Subscriptions', 'Travel']),
+		...categories('savings', ['Emergency fund', 'Extra debt payments'])
+	],
 	persons: [
 		{
 			salary: 85000,
@@ -72,13 +79,23 @@ export const RULES = {
 	iraBalance: money,
 	plan: { flag: true },
 	afterTax: { flag: true },
+	group: { choices: ['needs', 'wants', 'savings'] },
+	name: { maxLength: 40 },
+	amount: money,
 	federal: { min: -MAX_MONEY, max: MAX_MONEY },
 	stateAdj: { min: -MAX_MONEY, max: MAX_MONEY }
 };
+export const MAX_CATEGORIES = 60;
+// Control characters, plus invisible ones that can hide or reorder text.
+const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 // Wrong type or unknown choice: use the fallback. Number out of range: move it to the nearest allowed value.
 export function cleanValue(rule, value, fallback) {
 	if (rule.choices) return rule.choices.includes(value) ? value : fallback;
 	if (rule.flag) return typeof value === 'boolean' ? value : fallback;
+	if (rule.maxLength) {
+		if (typeof value !== 'string') return fallback;
+		return Array.from(value.slice(0, 1000).replace(HIDDEN_CHARACTERS, '')).slice(0, rule.maxLength).join('');
+	}
 	if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
 	const n = Math.min(rule.max, Math.max(rule.min, value));
 	return rule.whole ? Math.floor(n) : n;
@@ -93,7 +110,7 @@ export function cleanState(raw) {
 	const obj = (v) => (v && typeof v === 'object' ? v : {});
 	const group = (model, value) =>
 		Object.fromEntries(Object.keys(model).map((key) => [key, cleanValue(RULES[key], obj(value)[key], model[key])]));
-	const { adj, persons, ...top } = DEFAULTS,
+	const { adj, persons, budget, ...top } = DEFAULTS,
 		saved = obj(raw),
 		savedAdj = obj(saved.adj),
 		savedPersons = Array.isArray(saved.persons) ? saved.persons : [];
@@ -103,6 +120,9 @@ export function cleanState(raw) {
 			federal: cleanValue(RULES.federal, savedAdj.federal, 0),
 			state: cleanValue(RULES.stateAdj, savedAdj.state, 0)
 		},
+		budget: Array.isArray(saved.budget)
+			? saved.budget.slice(0, MAX_CATEGORIES).map((item) => group({ group: 'needs', name: '', amount: 0 }, item))
+			: budget,
 		persons: persons.map((p, i) => group(p, savedPersons[i]))
 	};
 }

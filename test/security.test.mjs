@@ -43,13 +43,19 @@ test('the file loads nothing external and never evaluates text as code', () => {
 	);
 });
 
-test('only app.js touches the page or storage', () => {
-	for (const name of MODULES.filter((m) => m !== 'app.js'))
+test('only the page modules touch the page or storage', () => {
+	const page = ['page.js', 'budget-view.js', 'app.js'];
+	for (const name of MODULES.filter((m) => !page.includes(m)))
 		assert.doesNotMatch(readSource(name), /\bdocument\b|\bwindow\b|localStorage|innerHTML/, name);
 });
 
-test('typed text is only read through parseNumber', () => {
-	const app = readSource('app.js').replace(/parseNumber\([^;]*?\.value\)/g, '');
-	// The one exception is a menu choice, which cleanValue checks against its list.
-	assert.equal(app.match(/\.value\b(?!\s*=[^=])/g).length, 1);
+test('typed numbers are only read through parseNumber', () => {
+	const raw = (name) =>
+		(
+			readSource(name)
+				.replace(/parseNumber\([^;]*?\.value\)/g, '')
+				.match(/\bel\.value\b(?!\s*=[^=])/g) || []
+		).length;
+	// The exceptions, one each: a menu choice and a category name. cleanValue checks both.
+	assert.deepEqual([raw('app.js'), raw('budget-view.js')], [1, 1]);
 });

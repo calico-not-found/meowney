@@ -86,6 +86,35 @@
 					</div>
 				</section>
 
+				<section class="card" id="budgetCard">
+					<div class="top">
+						<h2>Monthly budget</h2>
+						<button id="budgetToFloor">Use as the take-home I need</button>
+					</div>
+					<div class="budget-left num" id="budgetLeft"></div>
+					<p class="mute" id="budgetSub"></p>
+					<div id="budgetMsg" role="status"></div>
+					<div id="budget"></div>
+					<small
+						>The 50/30/20 guideline splits after-tax pay into needs, wants and savings. It's a starting point, not a
+						rule.</small
+					>
+				</section>
+
+				<section class="card">
+					<h2>Save or load a plan</h2>
+					<div class="buttons">
+						<button id="exportPlan">Export plan</button>
+						<button id="importPlan">Import plan</button>
+						<button id="exportSheet">Export for a spreadsheet</button>
+						<input type="file" id="importFile" accept=".json,application/json" hidden />
+					</div>
+					<small style="margin-top: 8px"
+						>Export makes a file with all your numbers and budget. Import it here later, or on another computer.</small
+					>
+					<div id="transferMsg" role="status"></div>
+				</section>
+
 				<details class="card">
 					<summary>Match it to my paystub</summary>
 					<p class="mute">

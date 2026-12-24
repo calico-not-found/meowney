@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-6G9RlYgbNp4+0D/3yL7D58ABid1zvDmsii68DrUAPJ0='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-M7mkvbJmOo8lw0uixzM5bhW2lkXqWillt/XnNEFkFOo='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -446,6 +446,75 @@ li {
 [hidden] {
 	display: none !important;
 }
+.top {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+.top h2 {
+	margin: 0;
+}
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.budget-left {
+	font-size: 30px;
+	font-weight: 650;
+	letter-spacing: -0.02em;
+	margin-top: 8px;
+}
+.budget-group {
+	border-top: 1px solid var(--line);
+	padding: 14px 0;
+	margin-top: 14px;
+}
+.budget-group .top .num {
+	font-weight: 650;
+}
+.meter {
+	height: 8px;
+	border-radius: 4px;
+	background: var(--line);
+	margin: 8px 0 4px;
+	overflow: hidden;
+}
+.meter i {
+	display: block;
+	height: 100%;
+	border-radius: 4px;
+	background: var(--c-take);
+}
+.meter i.savings {
+	background: var(--c-save);
+}
+.category {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 122px 38px;
+	gap: 8px;
+	align-items: center;
+	margin: 8px 0;
+}
+.category input {
+	margin: 0;
+}
+.category label {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+}
+.category label input {
+	text-align: right;
+}
+.category .remove {
+	padding: 0;
+	font-size: 20px;
+	line-height: 1;
+	color: var(--mute);
+}
 @media (max-width: 860px) {
 	main {
 		grid-template-columns: minmax(0, 1fr);
@@ -543,6 +612,35 @@ li {
 						/></label>
 						<label>After-tax deductions, $ a month<input type="number" min="0" step="10" data-k="posttaxMo" /></label>
 					</div>
+				</section>
+
+				<section class="card" id="budgetCard">
+					<div class="top">
+						<h2>Monthly budget</h2>
+						<button id="budgetToFloor">Use as the take-home I need</button>
+					</div>
+					<div class="budget-left num" id="budgetLeft"></div>
+					<p class="mute" id="budgetSub"></p>
+					<div id="budgetMsg" role="status"></div>
+					<div id="budget"></div>
+					<small
+						>The 50/30/20 guideline splits after-tax pay into needs, wants and savings. It's a starting point, not a
+						rule.</small
+					>
+				</section>
+
+				<section class="card">
+					<h2>Save or load a plan</h2>
+					<div class="buttons">
+						<button id="exportPlan">Export plan</button>
+						<button id="importPlan">Import plan</button>
+						<button id="exportSheet">Export for a spreadsheet</button>
+						<input type="file" id="importFile" accept=".json,application/json" hidden />
+					</div>
+					<small style="margin-top: 8px"
+						>Export makes a file with all your numbers and budget. Import it here later, or on another computer.</small
+					>
+					<div id="transferMsg" role="status"></div>
 				</section>
 
 				<details class="card">
@@ -991,6 +1089,8 @@ const withoutSaving = (s) => ({
 
 // The default plan, and the rules every input must obey.
 
+const categories = (group, names) => names.map((name) => ({ group, name, amount: 0 }));
+
 const DEFAULTS = {
 	year: 2027,
 	status: 'single',
@@ -1003,6 +1103,11 @@ const DEFAULTS = {
 	pretaxMo: 150,
 	posttaxMo: 0,
 	adj: { federal: 0, state: 0 },
+	budget: [
+		...categories('needs', ['Rent or mortgage', 'Utilities', 'Groceries', 'Transportation', 'Insurance', 'Health']),
+		...categories('wants', ['Eating out', 'Fun', 'Shopping', 'Subscriptions', 'Travel']),
+		...categories('savings', ['Emergency fund', 'Extra debt payments'])
+	],
 	persons: [
 		{
 			salary: 85000,
@@ -1062,13 +1167,23 @@ const RULES = {
 	iraBalance: money,
 	plan: { flag: true },
 	afterTax: { flag: true },
+	group: { choices: ['needs', 'wants', 'savings'] },
+	name: { maxLength: 40 },
+	amount: money,
 	federal: { min: -MAX_MONEY, max: MAX_MONEY },
 	stateAdj: { min: -MAX_MONEY, max: MAX_MONEY }
 };
+const MAX_CATEGORIES = 60;
+// Control characters, plus invisible ones that can hide or reorder text.
+const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 // Wrong type or unknown choice: use the fallback. Number out of range: move it to the nearest allowed value.
 function cleanValue(rule, value, fallback) {
 	if (rule.choices) return rule.choices.includes(value) ? value : fallback;
 	if (rule.flag) return typeof value === 'boolean' ? value : fallback;
+	if (rule.maxLength) {
+		if (typeof value !== 'string') return fallback;
+		return Array.from(value.slice(0, 1000).replace(HIDDEN_CHARACTERS, '')).slice(0, rule.maxLength).join('');
+	}
 	if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
 	const n = Math.min(rule.max, Math.max(rule.min, value));
 	return rule.whole ? Math.floor(n) : n;
@@ -1083,7 +1198,7 @@ function cleanState(raw) {
 	const obj = (v) => (v && typeof v === 'object' ? v : {});
 	const group = (model, value) =>
 		Object.fromEntries(Object.keys(model).map((key) => [key, cleanValue(RULES[key], obj(value)[key], model[key])]));
-	const { adj, persons, ...top } = DEFAULTS,
+	const { adj, persons, budget, ...top } = DEFAULTS,
 		saved = obj(raw),
 		savedAdj = obj(saved.adj),
 		savedPersons = Array.isArray(saved.persons) ? saved.persons : [];
@@ -1093,6 +1208,9 @@ function cleanState(raw) {
 			federal: cleanValue(RULES.federal, savedAdj.federal, 0),
 			state: cleanValue(RULES.stateAdj, savedAdj.state, 0)
 		},
+		budget: Array.isArray(saved.budget)
+			? saved.budget.slice(0, MAX_CATEGORIES).map((item) => group({ group: 'needs', name: '', amount: 0 }, item))
+			: budget,
 		persons: persons.map((p, i) => group(p, savedPersons[i]))
 	};
 }
@@ -1272,11 +1390,163 @@ function mood(r) {
 	return r.saved < 1 ? 'nap' : isFull(r) ? 'happy' : 'calm';
 }
 
+// The monthly budget: categories in three groups, compared with the 50/30/20 guideline.
+
+// Share of after-tax pay. Retirement money already taken from the paycheck counts toward savings.
+const TARGETS = { needs: 0.5, wants: 0.3, savings: 0.2 };
+
+const setCategory = (s, index, key, value) => ({
+	...s,
+	budget: s.budget.map((item, i) => (i === index ? { ...item, [key]: cleanValue(RULES[key], value, item[key]) } : item))
+});
+const addCategory = (s, group) =>
+	s.budget.length >= MAX_CATEGORIES ? s : { ...s, budget: [...s.budget, { group, name: '', amount: 0 }] };
+const removeCategory = (s, index) => ({ ...s, budget: s.budget.filter((_, i) => i !== index) });
+
+// Monthly totals. r is the result of compute().
+function budgetSummary(s, r) {
+	const takeHome = r.net / 12,
+		fromPay = r.saved / 12,
+		afterTax = Math.max(0, takeHome + fromPay);
+	const groups = Object.keys(TARGETS).map((group) => ({
+		group,
+		planned: s.budget.reduce((total, item) => total + (item.group === group ? item.amount : 0), 0),
+		fromPay: group === 'savings' ? fromPay : 0,
+		target: afterTax * TARGETS[group]
+	}));
+	const planned = groups.reduce((total, g) => total + g.planned, 0);
+	return { groups, planned, takeHome, left: takeHome - planned };
+}
+
+// Turns a plan into files and back. Imported files may come from anyone, so nothing in them is trusted.
+
+const FORMAT = 'meowney-plan',
+	VERSION = 1;
+const MAX_IMPORT_BYTES = 100_000;
+
+const toFile = (s) => JSON.stringify({ format: FORMAT, version: VERSION, plan: s }, null, 2) + '\n';
+
+// Returns { plan }, or { problem } saying why the file can't be used.
+function fromFile(text) {
+	let file;
+	if (text.length > MAX_IMPORT_BYTES) return { problem: 'too-large' };
+	try {
+		file = JSON.parse(text);
+	} catch {
+		return { problem: 'not-a-plan' };
+	}
+	if (file?.format !== FORMAT || !file.plan || typeof file.plan !== 'object') return { problem: 'not-a-plan' };
+	if (file.version !== VERSION) return { problem: 'other-version' };
+	return { plan: cleanState(file.plan) };
+}
+
+// Quotes every cell, and stops spreadsheets from running a category name as a formula.
+const cell = (value) => {
+	const text = typeof value === 'number' ? value.toFixed(2) : /^\s*[=+\-@]/.test(value) ? "'" + value : value;
+	return `"${text.replaceAll('"', '""')}"`;
+};
+function toSpreadsheet(s) {
+	const r = compute(s);
+	const row = (section, name, yearly) => [section, name, yearly / 12, yearly];
+	const rows = [
+		['Section', 'Item', 'Monthly', 'Yearly'],
+		row('Pay', 'Pay before tax', r.gross),
+		row('Taxes', 'Federal income tax', r.federal),
+		row('Taxes', 'Social Security and Medicare', r.fica),
+		row('Taxes', 'State and local income tax', r.state),
+		row('Taxes', 'State disability and leave programs', r.programs),
+		row('Saved from pay', '401(k)', r.k),
+		row('Saved from pay', 'After-tax 401(k)', r.after),
+		row('Saved from pay', 'IRA', r.ira),
+		row('Saved from pay', 'HSA', r.hsa),
+		row('Other deductions', 'Other deductions', r.other),
+		row('Take-home', 'Take-home', r.net),
+		...s.budget.map((item) => row('Budget: ' + item.group, item.name || 'Unnamed', item.amount * 12))
+	];
+	return rows.map((cells) => cells.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+// Small helpers shared by the page code.
+const $ = (id) => document.getElementById(id);
+const usd = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+// html must be built from our own text and numbers. Anything a person typed goes through textContent or value instead.
+const showNote = (id, kind, html) => ($(id).innerHTML = `<div class="note ${kind}">${html}</div>`);
+// Leave a box alone while someone is typing in it.
+const setValue = (el, value) => {
+	if (el !== document.activeElement || el.type === 'range') el.value = value;
+};
+
+// Draws the budget and reports edits. Category names are typed by people, so they are only ever set as values.
+
+const GROUPS = {
+	needs: { title: 'Needs', hint: 'Things you must pay' },
+	wants: { title: 'Wants', hint: 'Nice to have' },
+	savings: { title: 'Savings', hint: 'On top of what your paycheck already saves' }
+};
+const row = (index) => `<div class="category" data-row="${index}">
+	<input type="text" maxlength="40" placeholder="Name this category" aria-label="Category name" data-category="${index}" data-field="name" />
+	<label>$<input type="number" min="0" step="10" aria-label="Amount a month" data-category="${index}" data-field="amount" /></label>
+	<button class="remove" data-remove="${index}" aria-label="Remove category">×</button>
+</div>`;
+
+let drawn = '';
+function renderBudget(s, r) {
+	// Rebuild rows only when categories are added or removed, so typing never loses its place.
+	const layout = s.budget.map((item) => item.group).join();
+	if (layout !== drawn || !$('budget').children.length) {
+		drawn = layout;
+		$('budget').innerHTML = Object.entries(GROUPS)
+			.map(([group, { title, hint }]) => {
+				const rows = s.budget.map((item, i) => (item.group === group ? row(i) : '')).join('');
+				return `<div class="budget-group"><div class="top"><h3>${title}</h3><span class="num" id="total-${group}"></span></div>
+					<small>${hint}</small><div class="meter"><i class="${group}" id="meter-${group}"></i></div><small id="target-${group}"></small>
+					${rows}<button class="link" data-add="${group}">Add a category</button></div>`;
+			})
+			.join('');
+	}
+	s.budget.forEach((item, i) => {
+		const [name, amount] = $('budget').querySelectorAll(`[data-category="${i}"]`);
+		setValue(name, item.name);
+		setValue(amount, +item.amount.toFixed(2) || '');
+	});
+
+	const { groups, planned, left, takeHome } = budgetSummary(s, r);
+	for (const { group, planned: amount, fromPay, target } of groups) {
+		const total = amount + fromPay;
+		$('total-' + group).textContent = usd(total);
+		$('meter-' + group).style.width = (target > 0 ? Math.min(100, (total / target) * 100) : 0) + '%';
+		$('target-' + group).textContent =
+			(fromPay > 0 ? `Includes ${usd(fromPay)} from your paycheck. ` : '') +
+			`Guideline: ${group === 'savings' ? 'at least' : 'up to'} ${usd(target)}.`;
+	}
+	$('budgetLeft').textContent = usd(left);
+	$('budgetSub').textContent =
+		planned === 0
+			? 'Enter what you spend in a typical month.'
+			: left < 0
+				? `You've planned ${usd(-left)} more than your ${usd(takeHome)} take-home.`
+				: `left to plan, out of ${usd(takeHome)} take-home`;
+	$('budgetCard').classList.toggle('over', left < 0);
+	$('budgetToFloor').disabled = planned === 0;
+}
+
+// Each handler returns the changed plan, or null if the event wasn't about the budget.
+function budgetInput(s, el) {
+	const { category, field } = el.dataset;
+	if (category === undefined) return null;
+	return setCategory(s, +category, field, field === 'amount' ? parseNumber(el.value) : el.value);
+}
+function budgetClick(s, r, el) {
+	const { add, remove } = el.dataset;
+	if (add) return addCategory(s, add);
+	if (remove !== undefined) return removeCategory(s, +remove);
+	if (el.id === 'budgetToFloor') return { ...s, floor: budgetSummary(s, r).planned };
+	return null;
+}
+
 // Connects the page to the plan. The only file that touches the DOM or storage.
 
-const $ = (id) => document.getElementById(id),
-	KEY = 'paycheck-planner-v1';
-const usd = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+const KEY = 'paycheck-planner-v1';
 let S = cleanState(DEFAULTS),
 	remember = false;
 try {
@@ -1349,9 +1619,6 @@ document.querySelectorAll('input[type=number][data-k]').forEach((el) => {
 	el.min = rule.min;
 	el.max = rule.max;
 });
-const setVal = (el, v) => {
-	if (el !== document.activeElement || el.type === 'range') el.value = v;
-};
 
 function render() {
 	const r = compute(S),
@@ -1364,7 +1631,7 @@ function render() {
 
 	document.querySelectorAll('[data-k]').forEach((el) => {
 		const v = holder(el)[el.dataset.k];
-		el.type === 'checkbox' ? (el.checked = v) : setVal(el, typeof v === 'number' ? +v.toFixed(2) : v);
+		el.type === 'checkbox' ? (el.checked = v) : setValue(el, typeof v === 'number' ? +v.toFixed(2) : v);
 	});
 	$('person1').hidden = !joint;
 	$('person0').querySelector('.who').hidden = !joint;
@@ -1380,12 +1647,12 @@ function render() {
 		document.querySelectorAll(`${at}[data-pct="${key}"]`).forEach((el) => {
 			el.disabled = !(limit > 0);
 			if (el.type === 'range') el.max = cap;
-			setVal(el, el.type === 'range' && atMax ? cap : pct);
+			setValue(el, el.type === 'range' && atMax ? cap : pct);
 		});
 		const dollars = document.querySelector(`${at}[data-amt="${key}"]`),
 			max = document.querySelector(`${at}[data-max="${key}"]`);
 		dollars.disabled = !(limit > 0);
-		setVal(dollars, Math.round(amount));
+		setValue(dollars, Math.round(amount));
 		max.disabled = !(limit > 0) || atMax;
 	};
 	const amountLine = (amount, limit) =>
@@ -1421,6 +1688,8 @@ function render() {
 		S.hsaCover === 'none'
 			? 'You need a high-deductible health plan to use an HSA. If you have one, choose your coverage.'
 			: amountLine(r.hsa, r.hsaLimit) + ' Skips income tax and payroll tax.';
+
+	renderBudget(S, r);
 
 	$('heroLab').textContent = joint ? 'Household monthly take-home' : 'Monthly take-home';
 	$('hero').textContent = usd(m(r.net));
@@ -1581,6 +1850,8 @@ document.addEventListener('input', (e) => {
 				parseNumber(el.value)
 			)
 		);
+	const budgeted = budgetInput(S, el);
+	if (budgeted) return update(budgeted);
 	if (!key) return;
 	const value =
 		el.type === 'checkbox' ? el.checked : el.type === 'number' || key === 'year' ? parseNumber(el.value) : el.value;
@@ -1593,16 +1864,29 @@ document.addEventListener('click', (e) => {
 	const { max, p } = e.target.dataset;
 	if (max) update(setContribution(S, +p, max, 'max'));
 	if (e.target.id === 'clearAdj') update({ ...S, adj: NO_ADJ });
+	const budgeted = budgetClick(S, compute(S), e.target);
+	if (budgeted) update(budgeted);
+	if (e.target.dataset.add) document.querySelector(`[data-category="${S.budget.length - 1}"]`)?.focus();
+	if (e.target.id === 'budgetToFloor')
+		showNote(
+			'budgetMsg',
+			'good',
+			`"Take-home I need" is now ${usd(S.floor)}. Use "Save as much as I can" to put the rest to work.`
+		);
+	if (e.target.id === 'undoImport' && beforeImport) {
+		update(beforeImport);
+		beforeImport = null;
+		showNote('transferMsg', '', 'Your earlier numbers are back.');
+	}
 });
 
-const msg = (id, cls, t) => ($(id).innerHTML = `<div class="note ${cls}">${t}</div>`);
 function fit(floor) {
 	const { state, reachable, best } = fillAccounts(S, floor);
 	if (!reachable)
-		return msg('fitMsg', 'warn', `Even with no savings, take-home is ${usd(best)} a month. Enter a lower amount.`);
+		return showNote('fitMsg', 'warn', `Even with no savings, take-home is ${usd(best)} a month. Enter a lower amount.`);
 	update(state);
 	const r = compute(S);
-	msg(
+	showNote(
 		'fitMsg',
 		'good',
 		`${isFull(r) ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`
@@ -1626,16 +1910,51 @@ $('applyStub').onclick = () => {
 		)
 	);
 	const problem = stubProblem(stub);
-	if (problem) return msg('stubMsg', 'warn', STUB_PROBLEMS[problem]);
+	if (problem) return showNote('stubMsg', 'warn', STUB_PROBLEMS[problem]);
 	const { state, calibrated } = applyPaystub(S, stub);
 	update(state);
-	msg(
+	showNote(
 		'stubMsg',
 		'good',
 		calibrated
 			? 'Done. Your pay, deductions and income taxes now follow your paystub.'
 			: "Done. Your pay and deductions now follow your paystub. Income tax is still an estimate, because one paystub can't show tax for two incomes."
 	);
+};
+// Save a copy to a file, or load one back.
+let beforeImport = null;
+function download(name, type, text) {
+	const link = document.createElement('a');
+	link.href = URL.createObjectURL(new Blob([text], { type }));
+	link.download = name;
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+$('exportPlan').onclick = () => {
+	download('meowney-plan.json', 'application/json', toFile(S));
+	showNote(
+		'transferMsg',
+		'',
+		'Saved to your downloads. It holds your pay and budget, so only share it with people you trust.'
+	);
+};
+// The mark at the start tells Excel the file is UTF-8, so names in any language show correctly.
+$('exportSheet').onclick = () => download('meowney-budget.csv', 'text/csv', '\uFEFF' + toSpreadsheet(S));
+$('importPlan').onclick = () => $('importFile').click();
+const IMPORT_PROBLEMS = {
+	'not-a-plan': "That file isn't a Meowney plan. Choose the .json file you exported.",
+	'too-large': 'That file is too large to be a Meowney plan.',
+	'other-version': 'That plan was made by a different version of Meowney.'
+};
+$('importFile').onchange = async (e) => {
+	const file = e.target.files[0];
+	if (!file) return;
+	const result = file.size > MAX_IMPORT_BYTES ? { problem: 'too-large' } : fromFile(await file.text());
+	e.target.value = ''; // so choosing the same file again still counts as a change
+	if (result.problem) return showNote('transferMsg', 'warn', IMPORT_PROBLEMS[result.problem]);
+	beforeImport = S;
+	update(result.plan);
+	showNote('transferMsg', 'good', 'Your plan is loaded. <button class="link" id="undoImport">Undo</button>');
 };
 $('remember').onchange = (e) => {
 	remember = e.target.checked;
@@ -1644,7 +1963,7 @@ $('remember').onchange = (e) => {
 $('reset').onclick = () => {
 	remember = $('remember').checked = false;
 	document.querySelectorAll('#stub input').forEach((i) => (i.value = ''));
-	clearMsg('stubMsg');
+	clearMsg('stubMsg', 'budgetMsg', 'transferMsg');
 	update(cleanState(DEFAULTS));
 };
 render();
