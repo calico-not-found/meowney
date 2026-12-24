@@ -1,5 +1,5 @@
-// Connects the page to the plan. The only file that touches the DOM or storage.
-import { FED, STATES } from './tax-data.js';
+// Connects the page to the plan: draws results, and turns clicks and typing into plan changes.
+import { FED, FIXED, STATES } from './tax-data.js';
 import { compute, pos, withoutSaving } from './calculate.js';
 import { DEFAULTS, RULES, cleanState, cleanStub, parseNumber, stubProblem } from './inputs.js';
 import {
@@ -117,7 +117,9 @@ function render() {
 	$('youngRow').hidden = S.state !== 'MA' || S.kids === 0;
 	$('hsaRow').hidden = S.hsaCover === 'none';
 	const careReason =
-		joint && r.fsaCareLimit < 7500 ? ", because it can't be more than the lower-paid spouse earns" : '';
+		joint && r.fsaCareLimit < FIXED.dependentCare.most
+			? ", because it can't be more than the lower-paid spouse earns"
+			: '';
 	$('fsaInfo').textContent =
 		`Yearly limits: ${usd(FED[S.year].fsa)} for health, ${usd(r.fsaCareLimit)} for dependent care${careReason}.` +
 		(S.fsaHealth > r.fsaHealth || S.fsaCare > r.fsaCare ? ' Only the amount allowed is counted.' : '') +

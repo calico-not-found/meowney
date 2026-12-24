@@ -1,7 +1,7 @@
-# CI: formatting, build check, unit tests and browser tests on every push.
+# CI: formatting, build check, unit tests and browser tests on every push and pull request.
 name: Checks
 
-on: push
+on: [push, pull_request]
 
 permissions:
   contents: read

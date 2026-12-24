@@ -12,8 +12,8 @@ export const MODULES = [
 	'budget.js',
 	'insights.js',
 	'transfer.js',
-	'page.js',
 	'storage.js',
+	'page.js',
 	'budget-view.js',
 	'app.js'
 ];

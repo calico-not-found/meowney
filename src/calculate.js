@@ -133,7 +133,6 @@ function federalTax(s, Y, people, agi) {
 	const seniors = people.filter((p) => p.age >= 65).length;
 	const deduction = Y.std[s.status] + seniors * Y.aged[s.status] + seniorDeduction(Y.senior, s.status, seniors, agi);
 	const brackets = Y.starts[s.status].map((start, i) => [start, RATES[i]]);
-	const { step, start } = FIXED.childCredit;
 	return bracketTax(pos(agi - deduction), brackets);
 }
 

@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-WrU+lBd9VOj7+cyUULQq69xWWaYITN0CSdJ3Yi9/GPc='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-w1SVJ5WtZgzIaxgGmCFmrkCJ+grysU3wlTt2vYptMdk='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -1320,7 +1320,6 @@ function federalTax(s, Y, people, agi) {
 	const seniors = people.filter((p) => p.age >= 65).length;
 	const deduction = Y.std[s.status] + seniors * Y.aged[s.status] + seniorDeduction(Y.senior, s.status, seniors, agi);
 	const brackets = Y.starts[s.status].map((start, i) => [start, RATES[i]]);
-	const { step, start } = FIXED.childCredit;
 	return bracketTax(pos(agi - deduction), brackets);
 }
 
@@ -1914,26 +1913,6 @@ function toSpreadsheet(s) {
 	return rows.map((cells) => cells.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
-// Small helpers shared by the page code.
-const $ = (id) => document.getElementById(id);
-const usd = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
-// html must be built from our own text and numbers. Anything a person typed goes through textContent or value instead.
-const showNote = (id, kind, html) => ($(id).innerHTML = `<div class="note ${kind}">${html}</div>`);
-// Leave a box alone while someone is typing in it.
-const setValue = (el, value) => {
-	if (el !== document.activeElement || el.type === 'range') el.value = value;
-};
-// A short message under one box.
-const clearFieldNote = (el) => el.parentElement.querySelector('.field-note')?.remove();
-function fieldNote(el, text) {
-	clearFieldNote(el);
-	const note = document.createElement('small');
-	note.className = 'field-note';
-	note.setAttribute('role', 'status');
-	note.textContent = text;
-	el.parentElement.append(note);
-}
-
 // Keeps a plan in this browser, but only once someone ticks "Remember my numbers".
 
 const KEY = 'paycheck-planner-v1';
@@ -1977,6 +1956,26 @@ const onOtherTab = (react) =>
 	window.addEventListener('storage', (e) => {
 		if (e.key === KEY || e.key === null) react(e.newValue ? readSaved(e.newValue) : null);
 	});
+
+// Small helpers shared by the page code.
+const $ = (id) => document.getElementById(id);
+const usd = (n) => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+// html must be built from our own text and numbers. Anything a person typed goes through textContent or value instead.
+const showNote = (id, kind, html) => ($(id).innerHTML = `<div class="note ${kind}">${html}</div>`);
+// Leave a box alone while someone is typing in it.
+const setValue = (el, value) => {
+	if (el !== document.activeElement || el.type === 'range') el.value = value;
+};
+// A short message under one box.
+const clearFieldNote = (el) => el.parentElement.querySelector('.field-note')?.remove();
+function fieldNote(el, text) {
+	clearFieldNote(el);
+	const note = document.createElement('small');
+	note.className = 'field-note';
+	note.setAttribute('role', 'status');
+	note.textContent = text;
+	el.parentElement.append(note);
+}
 
 // Draws the budget and reports edits. Category names are typed by people, so they are only ever set as values.
 
@@ -2051,7 +2050,7 @@ function budgetClick(s, r, el) {
 	return null;
 }
 
-// Connects the page to the plan. The only file that touches the DOM or storage.
+// Connects the page to the plan: draws results, and turns clicks and typing into plan changes.
 
 const saved = loadPlan();
 let S = saved?.plan ?? cleanState(DEFAULTS),
@@ -2149,7 +2148,9 @@ function render() {
 	$('youngRow').hidden = S.state !== 'MA' || S.kids === 0;
 	$('hsaRow').hidden = S.hsaCover === 'none';
 	const careReason =
-		joint && r.fsaCareLimit < 7500 ? ", because it can't be more than the lower-paid spouse earns" : '';
+		joint && r.fsaCareLimit < FIXED.dependentCare.most
+			? ", because it can't be more than the lower-paid spouse earns"
+			: '';
 	$('fsaInfo').textContent =
 		`Yearly limits: ${usd(FED[S.year].fsa)} for health, ${usd(r.fsaCareLimit)} for dependent care${careReason}.` +
 		(S.fsaHealth > r.fsaHealth || S.fsaCare > r.fsaCare ? ' Only the amount allowed is counted.' : '') +
