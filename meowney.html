@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-lDRzBWjEyLG3XB+atVu1gklfK2Y1ro4dkmcqB5Ticzg=' 'sha256-DZXeWO5N0tjkYB/Qwz4/3A3p0pEvJkZMQ/zn/QNaFqQ='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-myNaCUd9DjCoo9D0AiCpxl7rImcAe9BTnUagLnpKdg4=' 'sha256-2KmC9lHo/wSj60IXo/hvbHv+TZD9vSuQLcQXd5MeNY0='; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Meowney: lucky cat paycheck calculator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M5%204l6%205h10l6-5v14a11%2010%200%200%201-22%200z%22%20fill%3D%22%23fffaf0%22%20stroke%3D%22%233b2a22%22%20stroke-width%3D%221.5%22/%3E%3Cpath%20d%3D%22M5%204l6%205-5%205z%22%20fill%3D%22%23e08a2e%22/%3E%3Cpath%20d%3D%22M27%204l-6%205%205%205z%22%20fill%3D%22%233b2a22%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2217%22%20r%3D%221.6%22%20fill%3D%22%233b2a22%22/%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2217%22%20r%3D%221.6%22%20fill%3D%22%233b2a22%22/%3E%3Cpath%20d%3D%22M14.5%2020.500l1.500%201.500%201.500-1.500z%22%20fill%3D%22%23c8322b%22/%3E%3C/svg%3E">
 <style>
@@ -94,7 +94,7 @@ ul{padding-left:20px;margin:0}li{margin:5px 0}
 <section class="card">
   <h2>About you</h2>
   <div class="grid">
-    <label>Tax year<select data-k="year"><option value="2027">2027</option><option value="2026">2026</option></select></label>
+    <label>Tax year<select data-k="year"></select></label>
     <label>Filing status<select data-k="status"><option value="single">Single</option><option value="mfj">Married, filing jointly</option><option value="mfs">Married, filing separately</option><option value="hoh">Head of household</option></select></label>
     <label>State<select data-k="state" id="state"></select></label>
     <label>Children under 17<input type="number" min="0" max="12" data-k="kids"></label>
@@ -280,8 +280,8 @@ const STATES = {
   WI: { n:"Wisconsin", s:[[0,3.5],[15110,4.4],[51950,5.3],[332720,7.65]], j:[[0,3.5],[20150,4.4],[69260,5.3],[443630,7.65]], d:[13960,25840], x:[700,1400,700] },
   WY: { n:"Wyoming" },
 };
-// Rate changes already enacted for 2027.
-const STATES_2027 = {
+// Enacted changes to STATES, by tax year. Each year replaces the whole bracket list.
+const STATE_CHANGES = { 2027: {
   HI: { s:[[0,1.4],[9600,2.5],[14400,5],[19200,6.4],[24000,6.8],[36000,7.2],[48000,7.6],[125000,7.9],[175000,8.25],[225000,9],[275000,10],[325000,11],[500000,13]],
         j:[[0,1.4],[19200,2.5],[28800,5],[38400,6.4],[48000,6.8],[72000,7.2],[96000,7.6],[250000,7.9],[350000,8.25],[450000,9],[550000,10],[650000,11],[1000000,13]] },
   IN: { s:[[0,2.9]] }, MS: { s:[[10000,3.75]] }, NC: { s:[[0,3.49]] },
@@ -290,7 +290,7 @@ const STATES_2027 = {
   NY: { s:[[0,3.8],[8500,4.3],[11700,5.05],[13900,5.3],[80650,5.8],[215400,6.85],[1077550,9.65],[5000000,10.3],[25000000,10.9]],
         j:[[0,3.8],[17150,4.3],[23600,5.05],[27900,5.3],[161550,5.8],[323200,6.85],[2155350,9.65],[5000000,10.3],[25000000,10.9]] },
   RI: { s:[[0,3.75],[82050,4.75],[186450,5.99],[1000000,6.99]] },
-};
+} };
 const FEDERAL_STD_STATES = ['CO','ID','IA','MO','MT','NM','ND','DC'];
 
 // Employee-paid state programs (disability, paid leave): [rate %, wage cap]. 'ss' = Social Security wage base.
@@ -324,7 +324,7 @@ function k401Limits(age, Y) {
 function stateTax(s, Y, w) {
   const base = STATES[s.state], joint = s.status === 'mfj' ? 1 : 0;
   if (!base.s) return 0;
-  const over = s.year === 2027 && STATES_2027[s.state] || {};
+  const over = STATE_CHANGES[s.year]?.[s.state] || {};
   const brackets = joint ? over.j || over.s || base.j || base.s : over.s || base.s;
   const kids = s.kids, d = base.d || [0,0], x = base.x || [0,0,0], c = base.c || [0,0,0];
   let agi = w.gross;
@@ -341,7 +341,7 @@ function stateTax(s, Y, w) {
   if (s.state === 'UT') credit += pos(.06 * Y.std[joint ? 'mfj' : 'single'] - .013 * pos(agi - (joint ? 36426 : 18213)));
   if (s.state === 'AL') exempt += w.federal;
   if (s.state === 'OR') exempt += Math.min(w.federal, 8500) * (1 - Math.min(1, pos(agi - (joint ? 250000 : 125000)) / (joint ? 40000 : 20000)));
-  if (s.state === 'MO') exempt += Math.min(joint ? 10000 : 5000, w.federal * (agi <= 25000 ? .35 : agi <= 50000 ? .25 : agi <= 100000 ? .15 : agi <= 125000 ? .05 : 0));
+  if (s.state === 'MO') exempt += w.federal * (agi <= 25000 ? .35 : agi <= 50000 ? .25 : agi <= 100000 ? .15 : agi <= 125000 ? .05 : 0);
   const taxable = pos(agi - std - exempt - kids * x[2]);
   return pos(bracketTax(taxable, brackets) - credit) + taxable * s.localPct / 100;
 }
@@ -454,7 +454,7 @@ function applyPaystub(s, stub) {
     const est = compute({ ...out, persons: out.persons.map(p => ({ ...p, iraPct: 0 })) });
     out.adj = { federal: stub.fed * n - est.federal, state: stub.state * n - est.state };
   }
-  return { state: out, calibrated };
+  return { state: cleanState(out), calibrated };
 }
 
 const DEFAULTS = {
@@ -466,40 +466,122 @@ const DEFAULTS = {
   ],
 };
 
-// Rebuild saved data field by field, so tampered or outdated storage can't inject anything unexpected.
+// The only rules for what a setting may hold. Typed fields, paystubs and saved data all pass through them.
+const MAX_MONEY = 1e8;
+const money = { min: 0, max: MAX_MONEY }, percent = { min: 0, max: 100 };
+const RULES = {
+  year: { choices: Object.keys(FED).map(Number) }, status: { choices: ['single','mfj','mfs','hoh'] }, state: { choices: Object.keys(STATES) },
+  hsaCover: { choices: ['none','self','family'] }, kType: { choices: ['trad','roth'] }, iraType: { choices: ['trad','roth'] },
+  kids: { min: 0, max: 12, whole: true }, age: { min: 16, max: 100, whole: true }, localPct: { min: 0, max: 6 },
+  salary: money, floor: money, pretaxMo: money, posttaxMo: money,
+  hsaPct: percent, kPct: percent, iraPct: percent, matchUpTo: percent, matchRate: { min: 0, max: 200 },
+  plan: { flag: true }, federal: { min: -MAX_MONEY, max: MAX_MONEY }, stateAdj: { min: -MAX_MONEY, max: MAX_MONEY },
+};
+// Wrong type or unknown choice: use the fallback. Number out of range: move it to the nearest allowed value.
+function cleanValue(rule, value, fallback) {
+  if (rule.choices) return rule.choices.includes(value) ? value : fallback;
+  if (rule.flag) return typeof value === 'boolean' ? value : fallback;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  const n = Math.min(rule.max, Math.max(rule.min, value));
+  return rule.whole ? Math.floor(n) : n;
+}
+// Text from a number box. Blank or unreadable text counts as zero.
+function parseNumber(text) {
+  const n = String(text).trim() === '' ? 0 : Number(text);
+  return Number.isFinite(n) ? n : 0;
+}
+// Rebuild a plan from known fields only, so nothing unexpected gets past this point.
 function cleanState(raw) {
-  const CHOICES = { year: [2026, 2027], status: ['single','mfj','mfs','hoh'], state: Object.keys(STATES), hsaCover: ['none','self','family'], kType: ['trad','roth'], iraType: ['trad','roth'] };
-  const clean = (model, value) => Object.fromEntries(Object.entries(model).map(([key, def]) => {
-    const v = value && typeof value === 'object' ? value[key] : undefined;
-    if (CHOICES[key]) return [key, CHOICES[key].includes(v) ? v : def];
-    if (typeof def === 'number') return [key, Number.isFinite(v) && Math.abs(v) < 1e9 ? v : def];
-    if (typeof def === 'boolean') return [key, typeof v === 'boolean' ? v : def];
-    if (Array.isArray(def)) return [key, def.map((d, i) => clean(d, Array.isArray(v) ? v[i] : null))];
-    return [key, clean(def, v)];
+  const obj = v => v && typeof v === 'object' ? v : {};
+  const group = (model, value) => Object.fromEntries(Object.keys(model).map(key => [key, cleanValue(RULES[key], obj(value)[key], model[key])]));
+  const { adj, persons, ...top } = DEFAULTS, saved = obj(raw), savedAdj = obj(saved.adj), savedPersons = Array.isArray(saved.persons) ? saved.persons : [];
+  return { ...group(top, saved),
+    adj: { federal: cleanValue(RULES.federal, savedAdj.federal, 0), state: cleanValue(RULES.stateAdj, savedAdj.state, 0) },
+    persons: persons.map((p, i) => group(p, savedPersons[i])) };
+}
+
+// Limit, current amount and pay base behind each contribution. person is 0 (you) or 1 (spouse).
+function account(r, person, key) {
+  const p = r.people[person];
+  return key === 'hsaPct' ? { limit: r.hsaLimit, amount: r.hsa, base: p.salary }
+    : key === 'kPct' ? { limit: p.kLimit, amount: p.k, base: p.salary } : { limit: p.iraLimit, amount: p.ira, base: p.iraBase };
+}
+const accountKeys = person => person ? ['kPct', 'iraPct'] : ['kPct', 'iraPct', 'hsaPct'];
+const isFull = r => r.people.every((p, i) => accountKeys(i).every(key => { const a = account(r, i, key); return a.amount >= a.limit - .5; }));
+// Highest slider position: the limit as a percent of pay, rounded up to one decimal so the end always reaches it.
+const sliderMax = ({ limit, base }) => base > 0 ? Math.ceil(limit / base * 1000 - 1e-6) / 10 : 0;
+
+const change = (s, person, key, v) => person === null ? { ...s, [key]: v } : { ...s, persons: s.persons.map((p, i) => i === person ? { ...p, [key]: v } : p) };
+const NO_ADJ = { federal: 0, state: 0 };
+
+// Change one setting. person is null for settings that aren't per person.
+function setField(s, person, key, value) {
+  // Ignore an age that is still being typed.
+  if (key === 'age' && value < RULES.age.min) return s;
+  const old = person === null ? s[key] : s.persons[person][key];
+  const out = change(s, person, key, cleanValue(RULES[key], value, old));
+  if (key === 'state') out.localPct = out.state === 'MD' ? 3.2 : 0;
+  // A paystub correction only holds for the tax situation it was measured in.
+  if (['state', 'status', 'year', 'localPct'].includes(key) || (key === 'salary' && person === 1)) out.adj = NO_ADJ;
+  return out;
+}
+
+// 100% is always cut back to the current limit, so a maxed account stays maxed when pay, age or year changes.
+const MAXED = 100;
+// Set a contribution. kind: 'percent' or 'dollars' (typed), 'slider', or 'max'.
+function setContribution(s, person, key, kind, value = 0) {
+  const a = account(compute(s), person, key), top = a.base > 0 ? a.limit / a.base * 100 : 0;
+  const pct = kind === 'dollars' ? (a.base > 0 ? value / a.base * 100 : 0) : value;
+  // The percent box shows a rounded maximum, so typing that number back means "the maximum".
+  const atTop = kind === 'max' || pct >= { slider: sliderMax(a), percent: +top.toFixed(1), dollars: top - 1e-9 }[kind];
+  return change(s, key === 'hsaPct' ? null : person, key, a.limit > 0 && atTop ? MAXED : cleanValue(percent, pct, 0));
+}
+
+// Fill accounts, then mark the full ones so they stay full.
+function fillAccounts(s, monthlyFloor) {
+  const { state, reachable } = optimize(s, monthlyFloor);
+  if (!reachable) return { state: s, reachable, best: compute(state).net / 12 };
+  const r = compute(state);
+  let out = state;
+  r.people.forEach((p, i) => accountKeys(i).forEach(key => {
+    const a = account(r, i, key);
+    if (a.limit > 0 && a.amount >= a.limit - .01) out = change(out, key === 'hsaPct' ? null : i, key, MAXED);
   }));
-  return clean(DEFAULTS, raw);
+  return { state: out, reachable };
+}
+
+const PAY_PERIODS = [12, 24, 26, 52];
+function cleanStub(raw) {
+  const amount = key => cleanValue(money, raw[key], 0);
+  return { freq: cleanValue({ choices: PAY_PERIODS }, raw.freq, 26), gross: amount('gross'), fed: amount('fed'), state: amount('state'),
+    k: amount('k'), hsa: amount('hsa'), pre: amount('pre'), post: amount('post') };
+}
+// Returns null, or why the paystub can't be used.
+function stubProblem(stub) {
+  if (!(stub.gross > 0)) return 'no-gross';
+  if (stub.gross * stub.freq > MAX_MONEY) return 'too-large';
+  return stub.fed + stub.state + stub.k + stub.hsa + stub.pre + stub.post > stub.gross + .005 ? 'over-gross' : null;
+}
+
+function mood(r) {
+  if (r.net < 0 || r.people.some(p => p.missedMatch > 1)) return 'worried';
+  return r.saved < 1 ? 'nap' : isFull(r) ? 'happy' : 'calm';
 }
 </script>
 
 <script>
 const $ = id => document.getElementById(id), KEY = 'paycheck-planner-v1';
 const usd = n => (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
-const copy = o => JSON.parse(JSON.stringify(o));
-let S = copy(DEFAULTS), remember = false;
+let S = cleanState(DEFAULTS), remember = false;
 try {
   const saved = localStorage.getItem(KEY);
   if (saved) { S = cleanState(JSON.parse(saved)); remember = true; }
 } catch {}
 $('remember').checked = remember;
 
+document.querySelector('[data-k="year"]').innerHTML = [...RULES.year.choices].reverse().map(y => `<option value="${y}">${y}</option>`).join('');
 $('state').innerHTML = Object.entries(STATES).map(([k, v]) => `<option value="${k}">${v.n}</option>`).join('');
 const pair = (i, key, name) => { const at = `data-p="${i}"`; return `<div class="row"><input type="range" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay"><label><input type="number" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay">%</label><label>$<input type="number" min="0" step="100" ${at} data-amt="${key}" aria-label="${name}, dollars a year">a year</label><button ${at} data-max="${key}" aria-label="${name}, contribute the maximum">Max</button></div>`; };
-// Limit, current amount and pay base behind each contribution control.
-const account = (r, i, key) => { const p = r.people[i]; return key === 'hsaPct' ? { limit: r.hsaLimit, amount: r.hsa, base: p.salary }
-  : key === 'kPct' ? { limit: p.kLimit, amount: p.k, base: p.salary } : { limit: p.iraLimit, amount: p.ira, base: p.iraBase }; };
-// 100% is always cut back to the current limit, so a maxed account stays maxed when pay, age or year changes.
-const MAXED = 100;
-const setPct = (i, key, v) => { (key === 'hsaPct' ? S : S.persons[i])[key] = v; };
 $('people').innerHTML = [0, 1].map(i => `<div class="person" id="person${i}">
   <h3 class="who" style="margin:${i ? 22 : 0}px 0 10px">${i ? 'Spouse' : 'You'}</h3>
   <div class="grid" style="margin-bottom:14px">
@@ -525,7 +607,8 @@ const LOCAL = { MD: 'Every Maryland county charges about 2.25% to 3.3%.', NY: 'N
   AL: 'Some Alabama cities charge 0.5% to 2%.', DE: 'Wilmington charges 1.25%.', OR: 'Portland-area residents with higher incomes may owe local tax.', IA: 'Some Iowa school districts add a small surtax.' };
 
 const holder = el => el.dataset.p === undefined ? S : S.persons[el.dataset.p];
-const NUMERIC_SELECTS = ['year'];
+// The page's number boxes get their range from the same rules that clean the values.
+document.querySelectorAll('input[type=number][data-k]').forEach(el => { const rule = RULES[el.dataset.k]; el.min = rule.min; el.max = rule.max; });
 const setVal = (el, v) => { if (el !== document.activeElement || el.type === 'range') el.value = v; };
 
 function render() {
@@ -543,7 +626,7 @@ function render() {
 
   const show = (i, key) => {
     const { limit, amount, base } = account(r, i, key), at = `[data-p="${i}"]`, atMax = limit > 0 && amount >= limit - .5;
-    const cap = base > 0 ? Math.ceil(limit / base * 1000 - 1e-6) / 10 : 0, pct = base > 0 ? +(amount / base * 100).toFixed(1) : 0;
+    const cap = sliderMax({ limit, base }), pct = base > 0 ? +(amount / base * 100).toFixed(1) : 0;
     document.querySelectorAll(`${at}[data-pct="${key}"]`).forEach(el => {
       el.disabled = !(limit > 0);
       if (el.type === 'range') el.max = cap;
@@ -553,13 +636,13 @@ function render() {
     dollars.disabled = !(limit > 0); setVal(dollars, Math.round(amount));
     max.disabled = !(limit > 0) || atMax;
   };
-  const amountLine = (amount, limit) => `${usd(m(amount))} a month. ` + (limit > 0 && amount >= limit - .5 ? `You're at your ${usd(limit)} maximum.` : `Your maximum is ${usd(limit)} a year.`);
+  const amountLine = (amount, limit) => `${usd(m(amount))} a month. ` + (limit <= 0 ? 'There is no pay left to put in.' : amount >= limit - .5 ? `You're at your ${usd(limit)} maximum.` : `Your maximum is ${usd(limit)} a year.`);
   r.people.forEach((p, i) => {
     $('k' + i).hidden = !p.plan;
     show(i, 'kPct');
     show(i, 'iraPct');
     $('kInfo' + i).textContent = amountLine(p.k, p.kLimit) + (p.match > 0 ? ` Your employer adds ${usd(p.match)} a year.` : '');
-    $('iraInfo' + i).textContent = p.iraLimit <= 0 && p.iraType === 'roth' && r.gross > 0 ? 'Your income is too high to put money directly into a Roth IRA.'
+    $('iraInfo' + i).textContent = p.rothLimit <= 0 && p.iraType === 'roth' && r.gross > 0 ? 'Your income is too high to put money directly into a Roth IRA.'
       : amountLine(p.ira, p.iraLimit) + (p.iraLimit > 0 && p.iraType === 'roth' && p.rothLimit < Y.ira ? ' It is reduced because of your income.' : '')
         + (joint ? ' The percentage is of household pay.' : '');
   });
@@ -581,15 +664,14 @@ function render() {
     + groups.slice(1).filter(g => g[1] > 0).map(([n, v, c, subs]) => line(n, v, 'group', `<span class="key" style="background:var(--c-${c})"></span>`) + (subs || []).filter(x => x[1] > 0).map(x => line(...x, 'sub')).join('')).join('')
     + line('Take-home', r.net, 'total', '<span class="key" style="background:var(--c-take)"></span>');
 
-  const full = r.people.every(p => p.k >= p.kLimit - 1 && p.ira >= p.iraLimit - 1) && r.hsa >= r.hsaLimit - 1;
-  const mood = r.net < 0 || r.people.some(p => p.missedMatch > 1) ? 'worried' : r.saved < 1 ? 'nap' : full ? 'happy' : 'calm';
+  const feeling = mood(r);
   const cat = $('cat');
-  if (cat.dataset.mood !== mood || !cat.classList.contains('wave')) {
-    cat.dataset.mood = mood;
+  if (cat.dataset.mood !== feeling || !cat.classList.contains('wave')) {
+    cat.dataset.mood = feeling;
     cat.classList.remove('wave'); cat.getBoundingClientRect(); cat.classList.add('wave'); // restart the animation
   }
   $('catSay').textContent = { happy: 'Every account is full. Purrfect!', calm: 'Money is coming your way.', nap: 'The cat is napping. Save a little to wake it up.',
-    worried: r.net < 0 ? 'Uh oh, that\'s more than you earn.' : 'Psst, you\'re leaving free money on the table.' }[mood];
+    worried: r.net < 0 ? 'Uh oh, that\'s more than you earn.' : 'Psst, you\'re leaving free money on the table.' }[feeling];
 
   const alerts = [], note = (cls, t) => alerts.push(`<div class="note ${cls}">${t}</div>`);
   if (r.net < 0) note('warn', 'Your contributions and deductions are more than your pay after tax. Lower a percentage to get back above zero.');
@@ -619,63 +701,47 @@ function render() {
   $('limNotes').innerHTML = notes.map(t => `<small style="margin-top:10px">${t}</small>`).join('');
 }
 
+const clearMsg = (...ids) => ids.forEach(id => $(id).textContent = '');
+const update = next => { S = next; clearMsg('fitMsg'); render(); };
+
 document.addEventListener('input', e => {
-  const el = e.target, key = el.dataset.k, pctKey = el.dataset.pct || el.dataset.amt;
-  if (pctKey) {
-    const { limit, base } = account(compute(S), +el.dataset.p, pctKey), typed = Math.max(0, +el.value || 0);
-    const pct = el.dataset.amt ? (base > 0 ? typed / base * 100 : 0) : typed, top = base > 0 ? limit / base * 100 : 0;
-    // The percent box shows a rounded maximum, so typing that number back means "the maximum".
-    const atTop = el.type === 'range' ? pct >= +el.max : pct >= (el.dataset.pct ? +top.toFixed(1) : top);
-    setPct(+el.dataset.p, pctKey, atTop && limit > 0 ? MAXED : pct);
-    $('fitMsg').innerHTML = '';
-    return render();
-  }
+  const el = e.target, { k: key, pct, amt } = el.dataset, person = el.dataset.p === undefined ? null : +el.dataset.p;
+  if (pct || amt) return update(setContribution(S, person, pct || amt, amt ? 'dollars' : el.type === 'range' ? 'slider' : 'percent', parseNumber(el.value)));
   if (!key) return;
-  const num = Math.max(+el.min || 0, Math.min(el.max ? +el.max : Infinity, +el.value || 0));
-  const v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' && !NUMERIC_SELECTS.includes(key) ? el.value : num;
-  // Don't clamp up to the minimum while someone is still typing an age.
-  if (key === 'age' && +el.value < 16) return;
-  holder(el)[key] = key === 'kids' || key === 'age' ? Math.floor(v) : v;
-  if (key === 'state') S.localPct = v === 'MD' ? 3.2 : 0;
-  if (['state', 'status', 'year'].includes(key) || (key === 'salary' && el.dataset.p === '1')) { S.adj = { federal: 0, state: 0 }; $('stubMsg').innerHTML = ''; }
-  $('fitMsg').innerHTML = '';
-  render();
+  const value = el.type === 'checkbox' ? el.checked : el.type === 'number' || key === 'year' ? parseNumber(el.value) : el.value;
+  const hadAdj = S.adj.federal || S.adj.state;
+  update(setField(S, person, key, value));
+  if (hadAdj && !(S.adj.federal || S.adj.state)) clearMsg('stubMsg');
 });
 document.addEventListener('focusout', () => setTimeout(render));
 document.addEventListener('click', e => {
-  const key = e.target.dataset.max;
-  if (key) {
-    setPct(+e.target.dataset.p, key, MAXED); $('fitMsg').innerHTML = ''; return render();
-  }
-  if (e.target.id === 'clearAdj') { S.adj = { federal: 0, state: 0 }; render(); } });
+  const { max, p } = e.target.dataset;
+  if (max) update(setContribution(S, +p, max, 'max'));
+  if (e.target.id === 'clearAdj') update({ ...S, adj: NO_ADJ });
+});
 
 const msg = (id, cls, t) => $(id).innerHTML = `<div class="note ${cls}">${t}</div>`;
 function fit(floor) {
-  const { state, reachable } = optimize(copy(S), floor);
-  if (!reachable) return msg('fitMsg', 'warn', `Even with no savings, take-home is ${usd(compute(state).net / 12)} a month. Enter a lower amount.`);
-  S = state;
+  const { state, reachable, best } = fillAccounts(S, floor);
+  if (!reachable) return msg('fitMsg', 'warn', `Even with no savings, take-home is ${usd(best)} a month. Enter a lower amount.`);
+  update(state);
   const r = compute(S);
-  r.people.forEach((p, i) => ['kPct', 'iraPct', ...(i ? [] : ['hsaPct'])].forEach(key => {
-    const a = account(r, i, key);
-    if (a.limit > 0 && a.amount >= a.limit - .01) setPct(i, key, MAXED);
-  }));
-  render();
-  const full = r.people.every(p => p.k >= p.kLimit - 1 && p.ira >= p.iraLimit - 1) && r.hsa >= r.hsaLimit - 1;
-  msg('fitMsg', 'good', `${full ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`);
+  msg('fitMsg', 'good', `${isFull(r) ? 'Every account is maxed out.' : 'Accounts are filled as far as your take-home allows.'} You'd save ${usd(r.saved)} a year and keep ${usd(r.net / 12)} a month.`);
 }
 $('fit').onclick = () => fit(S.floor);
 $('max').onclick = () => fit(0);
+const STUB_PROBLEMS = { 'no-gross': 'Enter your gross pay first.', 'too-large': 'That gross pay is too large. Check the amount.',
+  'over-gross': 'These deductions add up to more than gross pay. Check that you used the "current" column, not year-to-date.' };
 $('applyStub').onclick = () => {
-  const v = id => Math.max(0, +$('s-' + id).value || 0);
-  const stub = { freq: v('freq'), gross: v('gross'), fed: v('fed'), state: v('state'), k: v('k'), hsa: v('hsa'), pre: v('pre'), post: v('post') };
-  if (!stub.gross) return msg('stubMsg', 'warn', 'Enter your gross pay first.');
-  if (stub.k + stub.hsa + stub.pre + stub.post + stub.fed + stub.state > stub.gross) return msg('stubMsg', 'warn', 'These deductions add up to more than gross pay. Check that you used the "current" column, not year-to-date.');
-  const res = applyPaystub(copy(S), stub);
-  S = res.state; render();
-  msg('stubMsg', 'good', res.calibrated ? 'Done. Your pay, deductions and income taxes now follow your paystub.' : 'Done. Your pay and deductions now follow your paystub. Income tax is still an estimate, because one paystub can\'t show tax for two incomes.');
+  const stub = cleanStub(Object.fromEntries(['freq', 'gross', 'fed', 'state', 'k', 'hsa', 'pre', 'post'].map(key => [key, parseNumber($('s-' + key).value)])));
+  const problem = stubProblem(stub);
+  if (problem) return msg('stubMsg', 'warn', STUB_PROBLEMS[problem]);
+  const { state, calibrated } = applyPaystub(S, stub);
+  update(state);
+  msg('stubMsg', 'good', calibrated ? 'Done. Your pay, deductions and income taxes now follow your paystub.' : 'Done. Your pay and deductions now follow your paystub. Income tax is still an estimate, because one paystub can\'t show tax for two incomes.');
 };
 $('remember').onchange = e => { remember = e.target.checked; render(); };
-$('reset').onclick = () => { S = copy(DEFAULTS); remember = $('remember').checked = false; document.querySelectorAll('#stub input').forEach(i => i.value = ''); $('fitMsg').innerHTML = $('stubMsg').innerHTML = ''; render(); };
+$('reset').onclick = () => { remember = $('remember').checked = false; document.querySelectorAll('#stub input').forEach(i => i.value = ''); clearMsg('stubMsg'); update(cleanState(DEFAULTS)); };
 render();
 </script>
 </body>

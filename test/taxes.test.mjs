@@ -1,0 +1,119 @@
+// Expected amounts are worked by hand from the published tables, not copied from the calculator.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { E, near, plan, random, randomPlan, run } from '../tools/engine.mjs';
+
+test('federal brackets reproduce the cumulative tax printed in the IRS tables', () => {
+  const printed = { 2026: { single: 192979.25, mfj: 206583.5, hoh: 191171 }, 2027: { single: 199237.75, mfj: 213290.5, hoh: 197360, mfs: 106645.25 } };
+  for (const [year, by] of Object.entries(printed)) for (const [status, tax] of Object.entries(by)) {
+    const starts = E.FED[year].starts[status];
+    near(E.bracketTax(starts[6], starts.map((b, i) => [b, E.RATES[i]])), tax, .51, `${year} ${status}`);
+  }
+});
+
+test('federal income tax by filing status', () => {
+  near(run({}, { kPct: 10 }).federal, 10689.5);
+  near(run({ status: 'hoh' }, { salary: 80000 }).federal, 6244);
+  near(run({ status: 'mfj' }, { salary: 150000 }, { salary: 50000 }).federal, 25779);
+  near(run({ status: 'mfs' }, { salary: 60000, age: 70 }).federal, 4748, .01, 'mfs senior gets no bonus deduction');
+});
+
+test('traditional IRA money lowers federal tax, for one or both spouses', () => {
+  const trad = { iraPct: 100, iraType: 'trad', plan: false };
+  near(run({}, { salary: 80000, ...trad }).federal, 6839.5);
+  near(run({ status: 'mfj' }, trad, trad).federal, 5704);
+});
+
+test('spouse pay counts only when filing jointly', () => {
+  for (const status of ['single', 'mfs', 'hoh']) assert.equal(run({ status }, {}, { salary: 90000 }).gross, 100000);
+  assert.equal(run({ status: 'mfj' }, {}, { salary: 90000 }).gross, 190000);
+});
+
+test('senior deductions, with the bonus shrinking above $75k', () => {
+  near(run({}, { salary: 60000, age: 65 }).federal, 3980);
+  near(run({}, { salary: 100000, age: 65 }).federal, 11437.5);
+  near(run({ status: 'mfj' }, { salary: 160000, age: 65 }).federal, 15417);
+});
+
+test('child tax credit: phases out, and never pushes tax below zero', () => {
+  const tax = (kids, salary, status = 'mfj') => run({ status, kids }, { salary }).federal;
+  near(tax(0, 100000) - tax(2, 100000), 4600);
+  near(tax(0, 440000) - tax(2, 440000), 2600);
+  near(tax(0, 220000, 'single') - tax(1, 220000, 'single'), 1300);
+  assert.equal(tax(2, 20000, 'single'), 0);
+});
+
+test('Social Security stops at the wage base; extra Medicare depends on filing status', () => {
+  near(run({}, { salary: 300000 }).fica, 11922.6 + 4350 + 900);
+  near(run({ status: 'mfj' }, { salary: 150000 }, { salary: 150000 }).fica, 23400);
+  near(run({ status: 'mfs' }, { salary: 150000 }).fica, 11700);
+});
+
+test('payroll tax skips HSA and premiums but not 401(k) money', () => {
+  near(run({}, { kPct: 20 }).fica, 7650);
+  near(run({ hsaCover: 'self', hsaPct: 100 }).fica, 7305.75);
+  near(run({ pretaxMo: 500 }).fica, 7191);
+});
+
+for (const [name, top, me, expected] of [
+  ['no income tax in Texas', { state: 'TX' }, {}, 0],
+  ['Pennsylvania taxes 401(k) money', { state: 'PA' }, { kPct: 10 }, 3070],
+  ['California taxes HSA money', { state: 'CA', hsaCover: 'self', hsaPct: 100 }, {}, 5070.42],
+  ['New Jersey taxes premiums but not 401(k) money', { state: 'NJ', pretaxMo: 500 }, { salary: 60000, kPct: 10 }, 1436.4],
+  ['North Carolina 2026 rate', { state: 'NC', year: 2026 }, { salary: 80000 }, 2683.28],
+  ['North Carolina 2027 cut', { state: 'NC' }, { salary: 80000 }, 2347.03],
+  ['South Carolina deduction phases out', { state: 'SC' }, { salary: 60000 }, 1662.68],
+  ['Wisconsin sliding deduction', { state: 'WI' }, { salary: 60000 }, 2069.59],
+  ['Alabama deducts federal tax', { state: 'AL' }, { salary: 50000 }, 2072.4],
+  ['Oregon caps its federal tax deduction', { state: 'OR' }, {}, 7176.63],
+  ['Utah credit phases out', { state: 'UT' }, { salary: 60000 }, 2217.23],
+  ['Connecticut exemption is gone by $50k', { state: 'CT' }, { salary: 50000 }, 2000],
+  ['South Carolina deduction phases out, joint', { state: 'SC', status: 'mfj' }, {}, 2965.18],
+  ['Wisconsin sliding deduction, joint', { state: 'WI', status: 'mfj' }, { salary: 60000 }, 1529.69],
+  ['Connecticut exemption phases out, joint', { state: 'CT', status: 'mfj' }, { salary: 60000 }, 1660],
+  ['Oregon federal deduction phases out, joint', { state: 'OR', status: 'mfj' }, { salary: 270000 }, 21708.07],
+  ['Missouri deducts 25% of federal tax at $40k', { state: 'MO' }, { salary: 40000 }, 889.18],
+  ['Missouri deducts 5% of federal tax at $120k', { state: 'MO' }, { salary: 120000 }, 4638.54],
+  ['Indiana 2027 rate applies to joint filers', { state: 'IN', status: 'mfj' }, {}, 2842],
+  ['Georgia exemption per child', { state: 'GA', kids: 2 }, { salary: 50000 }, 1497],
+  ['Arizona credit per child', { state: 'AZ', kids: 2 }, { salary: 50000 }, 841.25],
+  ['Maryland with 3.2% county tax', { state: 'MD', localPct: 3.2 }, { salary: 50000 }, 3401.78],
+]) test(`state tax: ${name}`, () => near(run(top, me).state, expected));
+
+test('state disability and leave programs respect their wage caps', () => {
+  const at = (state, salary, year = 2027) => run({ state, year }, { salary }).programs;
+  near(at('CA', 300000), 4200); near(at('NY', 300000), 483.01, .05); near(at('NJ', 200000), 1047.28); near(at('RI', 200000), 1200);
+  assert.equal(at('MD', 100000, 2026), 0); near(at('MD', 100000), 450);
+});
+
+test('tax tables are well formed', () => {
+  const tables = Object.entries(E.STATES).flatMap(([k, s]) => [[k, s.s], [k, s.j]]);
+  for (const [year, states] of Object.entries(E.STATE_CHANGES)) for (const [k, s] of Object.entries(states)) { assert.ok(E.FED[year] && E.STATES[k]); tables.push([k, s.s], [k, s.j]); }
+  for (const Y of Object.values(E.FED)) for (const starts of Object.values(Y.starts)) tables.push(['federal', starts.map((b, i) => [b, E.RATES[i]])]);
+  for (const [k, rows] of tables) (rows || []).forEach(([start, rate], i) => {
+    assert.ok(rate > 0 && rate < 40, `${k} rate ${rate}`);
+    if (i) assert.ok(start > rows[i - 1][0] && rate > rows[i - 1][1], `${k} row ${i} is out of order`);
+  });
+  assert.equal(Object.keys(E.STATES).length, 51);
+  for (const year of E.RULES.year.choices) assert.ok(E.PROGRAMS[year], `no leave programs for ${year}`);
+});
+
+test('earning more never lowers state tax or take-home, in any state', () => {
+  for (const year of E.RULES.year.choices) for (const state of Object.keys(E.STATES)) for (const status of ['single', 'mfj']) {
+    let last = { state: 0, net: 0 };
+    for (let salary = 20000; salary <= 400000; salary += 20000) {
+      const r = run({ year, state, status }, { salary });
+      assert.ok(r.state >= last.state - 1e-6 && r.state <= salary * .14 && r.net > last.net, `${year} ${state} ${status} ${salary}`);
+      last = r;
+    }
+  }
+});
+
+test('every dollar is accounted for in 3,000 random plans', () => {
+  const rng = random(11);
+  for (let n = 0; n < 3000; n++) {
+    const s = randomPlan(rng), r = E.compute(s);
+    near(r.net + r.federal + r.state + r.fica + r.programs + r.k + r.ira + r.hsa + r.pretax + r.posttax, r.gross, .01, JSON.stringify(s));
+    for (const key of ['federal', 'state', 'fica', 'programs', 'k', 'ira', 'hsa', 'match']) assert.ok(r[key] >= 0, key);
+  }
+});
