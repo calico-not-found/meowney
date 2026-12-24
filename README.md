@@ -20,7 +20,7 @@ cd meowney
 open meowney.html    # macOS. Windows: start meowney.html. Linux: xdg-open meowney.html
 ```
 
-There's no server to start. The repo is private, so cloning needs a GitHub account with access.
+There's no server to start.
 
 **To share it**, email `meowney.html`. People should download it and open it in a computer's browser, because email previews don't run it.
 
