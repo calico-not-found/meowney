@@ -246,3 +246,19 @@ test('Roth money already in the split counts toward a required Roth catch-up', (
 	near(roth(10), 8500);
 	near(roth(50), 17000);
 });
+
+test('the same percent puts the same money in either way, but only pre-tax saves tax now', () => {
+	// 4% of $85,000 is $3,400. Pre-tax saves 22% federal and 5% Massachusetts tax on it: $748 + $170.
+	const at = (kind) => {
+		const none = plan({ state: 'MA' }, { salary: 85000, matchRate: 50, matchUpTo: 6 });
+		const before = E.compute(none),
+			after = E.compute(E.setSplit(none, 0, kind, 4)),
+			[me] = after.people;
+		near(me.k, 3400);
+		near(me.match, 1700);
+		near(after.fica, before.fica);
+		return before.net - after.net;
+	};
+	near(at('tradPct'), 3400 - 748 - 170);
+	near(at('rothPct'), 3400);
+});
