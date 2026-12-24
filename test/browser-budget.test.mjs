@@ -145,7 +145,9 @@ ui('budget: typed totals share the take-home, and the rest can go to savings', a
 	assert.ok(Math.abs(+(await value(total('savings'))) - ((await money('hero')) - 3000)) <= 1);
 	assert.equal(await text('budgetLeft'), '$0');
 	assert.equal(await isOver(), false);
-	assert.equal(await ev("document.getElementById('restToSavings').disabled"), true);
+	assert.match(await text('restMsg'), /Savings is now \$1,413 a month/);
+	await click('#restToSavings');
+	assert.match(await text('restMsg'), /already has everything/);
 
 	await type(field(0, 'amount'), '1500');
 	assert.equal(await value(total('needs')), '2000', 'a category inside the total does not change it');
@@ -158,5 +160,17 @@ ui('budget: typed totals share the take-home, and the rest can go to savings', a
 
 	await click('#restToSavings');
 	assert.equal(await isOver(), false, 'savings shrink to fit');
+	assert.match(await text('restMsg'), /Savings is now \$1,013 a month/);
 	assert.equal(await color(total('needs')), normal);
+
+	await type(total('needs'), '6000');
+	assert.equal(await text('restMsg'), '', 'old messages go away');
+	await click('#restToSavings');
+	assert.match(await text('restMsg'), /still \$2,587 over/);
+	await click('#restToSavings');
+	assert.match(await text('restMsg'), /nothing left to save/);
+	await type(total('needs'), '4000');
+	assert.equal(await text('restToSavings'), 'Put the rest in savings', 'wants still take it over');
+	await type(total('wants'), '');
+	assert.equal(await text('restToSavings'), 'Put the rest ($413) in savings');
 });

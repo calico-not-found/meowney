@@ -30,7 +30,7 @@ SOFTWARE.
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-d9I4PggpVbJLBuThbyA5rv5W8sJIF+BQFcehcpdGEb8='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-xK5pR1swoKGcQHoNMhF21sGw+2fp3bZrcTWRxb/ZGf0='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -2090,7 +2090,7 @@ function renderBudget(s, r) {
 				const rows = s.budget.map((item, i) => (item.group === group ? row(i) : '')).join('');
 				return `<div class="budget-group"><div class="top"><h3>${title}</h3><label class="group-total">Total a month, $<input type="number" min="0" step="50" placeholder="0" data-total="${group}" /></label></div>
 					<small>${hint}</small><div class="meter"><i class="${group}" id="meter-${group}"></i></div><small id="target-${group}"></small>
-					${rows}<button class="link" data-add="${group}">Add a category</button>${group === 'savings' ? '<button id="restToSavings">Put the rest in savings</button>' : ''}</div>`;
+					${rows}<button class="link" data-add="${group}">Add a category</button>${group === 'savings' ? '<button id="restToSavings"></button><div id="restMsg" role="status"></div>' : ''}</div>`;
 			})
 			.join('');
 	}
@@ -2114,8 +2114,7 @@ function renderBudget(s, r) {
 				? ` ${usd(unlisted)} isn't in a category, which is fine.`
 				: '');
 	}
-	const rest = budgetSummary(putRestInSavings(s, r), r);
-	$('restToSavings').disabled = Math.abs(rest.planned - planned) < 0.01;
+	$('restToSavings').textContent = left >= 0.5 ? `Put the rest (${usd(left)}) in savings` : 'Put the rest in savings';
 	$('budgetLeft').textContent = usd(left);
 	$('budgetPeek').textContent = over ? `${usd(-left)} over` : `${usd(left)} left`;
 	$('budgetSub').textContent =
@@ -2126,6 +2125,20 @@ function renderBudget(s, r) {
 				: `left to plan, out of ${usd(takeHome)} take-home`;
 	$('budgetCard').classList.toggle('over', over);
 	$('budgetToFloor').disabled = planned === 0;
+}
+
+// What the savings button did, or why nothing changed. Returns [kind, message].
+function savingsMessage(before, after, r) {
+	const old = budgetSummary(before, r),
+		{ groups, left, over } = budgetSummary(after, r),
+		savings = usd(groups[2].planned);
+	if (Math.abs(old.left - left) >= 0.01)
+		return over
+			? ['warn', `Savings is now ${savings} a month, but you're still ${usd(-left)} over. Lower your needs or wants.`]
+			: ['good', `Savings is now ${savings} a month, and your whole take-home is planned.`];
+	return over
+		? ['warn', `There's nothing left to save. You're ${usd(-left)} over your take-home, so lower an amount above.`]
+		: ['', `Savings already has everything that's left: ${savings} a month.`];
 }
 
 // Each handler returns the changed plan, or null if the event wasn't about the budget.
@@ -2582,7 +2595,7 @@ const UNDO = ' <button class="link" data-undo>Undo</button>';
 const update = (next) => {
 	S = next;
 	undo = null;
-	clearMsg('fitMsg', 'transferMsg', 'resetMsg');
+	clearMsg('fitMsg', 'transferMsg', 'resetMsg', 'restMsg');
 	render();
 };
 function updateWithUndo(next, noteId, html) {
@@ -2645,8 +2658,10 @@ document.addEventListener('click', (e) => {
 	const { max, p } = e.target.dataset;
 	if (max) update(setContribution(S, +p, max, 'max'));
 	if (e.target.id === 'clearAdj') update({ ...S, adj: NO_ADJ });
+	const before = S;
 	const budgeted = budgetClick(S, compute(S), e.target);
 	if (budgeted) update(budgeted);
+	if (e.target.id === 'restToSavings') showNote('restMsg', ...savingsMessage(before, S, compute(S)));
 	if (e.target.dataset.add) document.querySelector(`[data-category="${S.budget.length - 1}"]`)?.focus();
 	if (e.target.id === 'budgetToFloor')
 		showNote(

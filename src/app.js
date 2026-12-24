@@ -19,7 +19,7 @@ import { MAX_IMPORT_BYTES, fromFile, toFile, toSpreadsheet } from './transfer.js
 import { $, clearFieldNote, fieldNote, setValue, showNote, usd } from './page.js';
 import { forgetPlan, loadPlan, onOtherTab, savePlan } from './storage.js';
 import { budgetSummary } from './budget.js';
-import { budgetClick, budgetInput, renderBudget } from './budget-view.js';
+import { budgetClick, budgetInput, renderBudget, savingsMessage } from './budget-view.js';
 
 const saved = loadPlan();
 let S = saved?.plan ?? cleanState(DEFAULTS),
@@ -457,7 +457,7 @@ const UNDO = ' <button class="link" data-undo>Undo</button>';
 const update = (next) => {
 	S = next;
 	undo = null;
-	clearMsg('fitMsg', 'transferMsg', 'resetMsg');
+	clearMsg('fitMsg', 'transferMsg', 'resetMsg', 'restMsg');
 	render();
 };
 function updateWithUndo(next, noteId, html) {
@@ -520,8 +520,10 @@ document.addEventListener('click', (e) => {
 	const { max, p } = e.target.dataset;
 	if (max) update(setContribution(S, +p, max, 'max'));
 	if (e.target.id === 'clearAdj') update({ ...S, adj: NO_ADJ });
+	const before = S;
 	const budgeted = budgetClick(S, compute(S), e.target);
 	if (budgeted) update(budgeted);
+	if (e.target.id === 'restToSavings') showNote('restMsg', ...savingsMessage(before, S, compute(S)));
 	if (e.target.dataset.add) document.querySelector(`[data-category="${S.budget.length - 1}"]`)?.focus();
 	if (e.target.id === 'budgetToFloor')
 		showNote(
