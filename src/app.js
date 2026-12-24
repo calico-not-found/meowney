@@ -97,12 +97,12 @@ function announce(message) {
 	}, 800);
 }
 
-function render() {
+function render({ save = true } = {}) {
 	const r = compute(S),
 		Y = FED[S.year],
 		joint = S.status === 'mfj',
 		m = (x) => x / 12;
-	if (remember && !savePlan(S)) {
+	if (save && remember && !savePlan(S)) {
 		remember = $('remember').checked = false;
 		showNote('resetMsg', 'warn', "This browser didn't let Meowney save your numbers. Use Export plan to keep them.");
 	}
@@ -515,7 +515,7 @@ document.addEventListener('change', (e) => {
 			: `Whole numbers only. Using ${number(kept)}.`
 	);
 });
-document.addEventListener('focusout', () => setTimeout(render));
+document.addEventListener('focusout', () => setTimeout(() => render({ save: false })));
 document.addEventListener('click', (e) => {
 	const { max, p } = e.target.dataset;
 	if (max) update(setContribution(S, +p, max, 'max'));
@@ -625,7 +625,8 @@ onOtherTab((change) => {
 	if (change?.plan) S = change.plan;
 	else remember = $('remember').checked = false;
 	undo = null;
-	render();
+	// Saving here would make the other tab react in turn, and the two could go back and forth forever.
+	render({ save: false });
 });
 // On phones, keep the result in view once the main one scrolls away.
 new IntersectionObserver(([entry]) => $('peek').classList.toggle('show', !entry.isIntersecting)).observe($('hero'));

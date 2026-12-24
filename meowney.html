@@ -30,7 +30,7 @@ SOFTWARE.
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-xK5pR1swoKGcQHoNMhF21sGw+2fp3bZrcTWRxb/ZGf0='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-V0uSjzBCSwzv907WhQUTA7PjBG8U+Z/Tq/IkRaOmI7k='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -2001,7 +2001,9 @@ function toSpreadsheet(s) {
 
 // Keeps a plan in this browser, but only once someone ticks "Remember my numbers".
 
-const KEY = 'paycheck-planner-v1';
+const KEY = 'meowney-plan';
+// Older copies save here. They drop settings they don't know, so they must not share a key with this one.
+const OLD_KEY = 'paycheck-planner-v1';
 
 // Same results as fromFile. Also reads plans saved before they used the export format.
 function readSaved(text) {
@@ -2017,7 +2019,7 @@ function readSaved(text) {
 // Null when nothing is saved or the browser doesn't allow storage.
 function loadPlan() {
 	try {
-		const text = localStorage.getItem(KEY);
+		const text = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
 		return text === null ? null : readSaved(text);
 	} catch {
 		return null;
@@ -2027,6 +2029,7 @@ function loadPlan() {
 function savePlan(s) {
 	try {
 		localStorage.setItem(KEY, toFile(s));
+		localStorage.removeItem(OLD_KEY);
 		return true;
 	} catch {
 		return false;
@@ -2035,6 +2038,7 @@ function savePlan(s) {
 function forgetPlan() {
 	try {
 		localStorage.removeItem(KEY);
+		localStorage.removeItem(OLD_KEY);
 	} catch {}
 }
 // Runs when another tab saves or forgets the plan.
@@ -2235,12 +2239,12 @@ function announce(message) {
 	}, 800);
 }
 
-function render() {
+function render({ save = true } = {}) {
 	const r = compute(S),
 		Y = FED[S.year],
 		joint = S.status === 'mfj',
 		m = (x) => x / 12;
-	if (remember && !savePlan(S)) {
+	if (save && remember && !savePlan(S)) {
 		remember = $('remember').checked = false;
 		showNote('resetMsg', 'warn', "This browser didn't let Meowney save your numbers. Use Export plan to keep them.");
 	}
@@ -2653,7 +2657,7 @@ document.addEventListener('change', (e) => {
 			: `Whole numbers only. Using ${number(kept)}.`
 	);
 });
-document.addEventListener('focusout', () => setTimeout(render));
+document.addEventListener('focusout', () => setTimeout(() => render({ save: false })));
 document.addEventListener('click', (e) => {
 	const { max, p } = e.target.dataset;
 	if (max) update(setContribution(S, +p, max, 'max'));
@@ -2763,7 +2767,8 @@ onOtherTab((change) => {
 	if (change?.plan) S = change.plan;
 	else remember = $('remember').checked = false;
 	undo = null;
-	render();
+	// Saving here would make the other tab react in turn, and the two could go back and forth forever.
+	render({ save: false });
 });
 // On phones, keep the result in view once the main one scrolls away.
 new IntersectionObserver(([entry]) => $('peek').classList.toggle('show', !entry.isIntersecting)).observe($('hero'));
