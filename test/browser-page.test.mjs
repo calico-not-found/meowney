@@ -74,6 +74,9 @@ ui('the cat reacts to the plan', async () => {
 		ev(
 			"[...new Set([...document.querySelectorAll('#cat .mood')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.classList[1]))].join()"
 		);
+	assert.equal(await mood(), 'calm', 'the example is not judged');
+	assert.match(await text('catSay'), /example numbers/);
+	await type(at('k', 'age'), '31');
 	assert.equal(await mood(), 'crying');
 	assert.match(await text('catSay'), /38% of your 401\(k\) and IRA limit/);
 	assert.equal(await shown(), 'crying');
@@ -118,10 +121,8 @@ ui('on a phone, the result stays in view while scrolling', async () => {
 	const shown = () => ev("getComputedStyle(document.getElementById('peek')).display !== 'none'");
 	await size(390);
 	await wait(100);
-	assert.equal(await shown(), false);
-	await ev("document.getElementById('budget').scrollIntoView()");
-	await wait(100);
-	assert.equal(await shown(), true);
+	assert.equal(await shown(), true, 'questions come first, with the result in the bar');
+	assert.ok(await ev(`document.querySelector('${at('k', 'salary')}').getBoundingClientRect().bottom < innerHeight`));
 	assert.equal(await text('peekPay'), await text('hero'));
 	await click('#peek');
 	await wait(100);
@@ -148,4 +149,31 @@ ui('with two incomes, a paystub does not claim to correct income tax', async () 
 	await click('#applyStub');
 	assert.match(await text('stubMsg'), /still an estimate/);
 	assert.equal(await ev("document.getElementById('clearAdj') === null"), true);
+});
+
+ui('an entry that had to be changed says why, until it is edited again', async () => {
+	const notes = () => ev("[...document.querySelectorAll('.field-note')].map(e => e.textContent).join('|')");
+	await type('[data-k="localPct"]', '50');
+	assert.equal(await notes(), 'Enter 0 to 6. Using 6.');
+	await type('[data-k="localPct"]', '2');
+	assert.equal(await notes(), '');
+	await type('[data-k="kids"]', '1.5');
+	assert.equal(await notes(), 'Whole numbers only. Using 1.');
+});
+
+ui('screen readers hear the settled take-home once, not every keystroke', async () => {
+	await ev(
+		"window.heard = []; new MutationObserver(() => heard.push(document.getElementById('announce').textContent)).observe(document.getElementById('announce'), { childList: true }); 0"
+	);
+	await type(at('k', 'salary'), '123456');
+	await wait(1000);
+	assert.deepEqual(await ev('heard'), ['Monthly take-home ' + (await text('hero'))]);
+	assert.equal(await ev("document.querySelectorAll('.side [aria-live], .side[aria-live]').length"), 0);
+});
+
+ui('low incomes see a possible refund, kept apart from take-home', async () => {
+	await choose('[data-k="status"]', 'hoh');
+	await type('[data-k="kids"]', '2');
+	await type(at('k', 'salary'), '30000');
+	assert.match(await text('alerts'), /back after filing.*child tax credit and the earned income credit/);
 });

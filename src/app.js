@@ -16,7 +16,7 @@ import {
 } from './plan.js';
 import { paySteps, projectSavings, traditionalSavings } from './insights.js';
 import { MAX_IMPORT_BYTES, fromFile, toFile, toSpreadsheet } from './transfer.js';
-import { $, setValue, showNote, usd } from './page.js';
+import { $, clearFieldNote, fieldNote, setValue, showNote, usd } from './page.js';
 import { forgetPlan, loadPlan, onOtherTab, savePlan } from './storage.js';
 import { budgetSummary } from './budget.js';
 import { budgetClick, budgetInput, renderBudget } from './budget-view.js';
@@ -42,14 +42,19 @@ const pair = (i, key, name) => {
 	const at = `data-p="${i}"`;
 	return `<div class="row"><input type="range" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay"><label><input type="number" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay">%</label><label>$<input type="number" min="0" step="100" ${at} data-amt="${key}" aria-label="${name}, dollars a year">a year</label><button ${at} data-max="${key}" aria-label="${name}, contribute the maximum">Max</button></div>`;
 };
+$('who').innerHTML = [0, 1]
+	.map(
+		(i) => `<div id="who${i}"><h3 class="who" style="margin:0 0 8px">${i ? 'Spouse' : 'You'}</h3>
+  <div class="grid" style="margin-bottom:14px">
+    <label>Yearly pay before tax, $<input type="number" min="0" step="1000" data-p="${i}" data-k="salary"></label>
+    <label>Age at end of year<input type="number" min="16" max="100" data-p="${i}" data-k="age"></label>
+  </div></div>`
+	)
+	.join('');
 $('people').innerHTML = [0, 1]
 	.map(
 		(i) => `<div class="person" id="person${i}">
   <h3 class="who" style="margin:${i ? 22 : 0}px 0 10px">${i ? 'Spouse' : 'You'}</h3>
-  <div class="grid" style="margin-bottom:14px">
-    <label>Yearly pay before tax, $<input type="number" min="0" step="1000" data-p="${i}" data-k="salary"></label>
-    <label>Age at end of year<input type="number" min="16" max="100" data-p="${i}" data-k="age"></label>
-  </div>
   <div class="contrib">
     <div class="top"><h3>401(k)</h3><select data-p="${i}" data-k="kType" aria-label="401(k) type"><option value="trad">Traditional (pre-tax)</option><option value="roth">Roth (after tax)</option></select></div>
     <label class="check" style="margin:6px 0"><input type="checkbox" data-p="${i}" data-k="plan">I have a 401(k) or 403(b) at work</label>
@@ -93,6 +98,17 @@ document.querySelectorAll('input[type=number][data-k]').forEach((el) => {
 	el.max = rule.max;
 });
 
+const EXAMPLE = JSON.stringify(cleanState(DEFAULTS));
+// Screen readers hear only the take-home, once the numbers settle.
+let announced, announceTimer;
+function announce(message) {
+	clearTimeout(announceTimer);
+	announced ??= message; // nothing to say when the page opens
+	announceTimer = setTimeout(() => {
+		if (message !== announced) $('announce').textContent = announced = message;
+	}, 800);
+}
+
 function render() {
 	const r = compute(S),
 		Y = FED[S.year],
@@ -107,8 +123,8 @@ function render() {
 		const v = holder(el)[el.dataset.k];
 		el.type === 'checkbox' ? (el.checked = v) : setValue(el, typeof v === 'number' ? +v.toFixed(2) : v);
 	});
-	$('person1').hidden = !joint;
-	$('person0').querySelector('.who').hidden = !joint;
+	$('person1').hidden = $('who1').hidden = !joint;
+	document.querySelectorAll('.who').forEach((el) => (el.hidden = !joint));
 	$('localHint').textContent = LOCAL[S.state] || '';
 	$('hsaRow').hidden = S.hsaCover === 'none';
 
@@ -227,7 +243,9 @@ function render() {
 			.join('') +
 		line('Take-home', r.net, 'total', '<span class="key" style="background:var(--c-take)"></span>');
 
-	const feeling = mood(r);
+	// Don't judge numbers nobody entered.
+	const example = JSON.stringify(S) === EXAMPLE,
+		feeling = example ? 'calm' : mood(r);
 	const cat = $('cat');
 	if (cat.dataset.mood !== feeling || !cat.classList.contains('wave')) {
 		cat.dataset.mood = feeling;
@@ -247,8 +265,11 @@ function render() {
 			.join(' and ');
 	$('catSay').textContent = {
 		celebrating: `恭喜发财 (congratulations, and may you get rich)! You maxed out your ${accounts}.`,
-		calm:
-			used === null ? 'Money is coming your way.' : `Over halfway: ${percent} of your ${accounts} limit. Keep going!`,
+		calm: example
+			? 'These are example numbers. Enter yours to get started.'
+			: used === null
+				? 'Money is coming your way.'
+				: `Over halfway: ${percent} of your ${accounts} limit. Keep going!`,
 		crying: `吃土 (eating dirt, or broke)! You're at ${percent} of your ${accounts} limit. Reach 50% to cheer the cat up.`,
 		worried: r.net < 0 ? "Uh oh, that's more than you earn." : "Psst, you're leaving free money on the table."
 	}[feeling];
@@ -256,7 +277,9 @@ function render() {
 	$('usedLine').hidden = used === null;
 	$('usedText').textContent = `${percent} of your ${accounts} limit used`;
 	$('usedMeter').style.width = (used ?? 0) * 100 + '%';
+	$('peekCat').textContent = { celebrating: '🤑', calm: '😺', crying: '😿', worried: '🙀' }[feeling];
 	$('peekPay').textContent = usd(m(r.net));
+	announce(`${$('heroLab').textContent} ${usd(m(r.net))}`);
 	$('peekUsed').textContent = used === null ? '' : `${percent} of limits`;
 
 	const alerts = [],
@@ -372,6 +395,7 @@ function renderSteps(r) {
 function renderOutlook(r) {
 	const p = projectSavings(S, r);
 	$('growthTotal').textContent = usd(p.total);
+	$('growthPeek').textContent = `${usd(p.total)} by ${S.retireAge}`;
 	$('growthSub').textContent =
 		p.years > 0
 			? `by age ${S.retireAge}, in today's dollars. That could pay about ${usd(p.monthlyIncome)} a month.`
@@ -431,8 +455,29 @@ document.addEventListener('input', (e) => {
 	const value =
 		el.type === 'checkbox' ? el.checked : el.type === 'number' || key === 'year' ? parseNumber(el.value) : el.value;
 	const hadAdj = S.adj.federal || S.adj.state;
+	clearFieldNote(el);
 	update(setField(S, person, key, value));
-	if (hadAdj && !(S.adj.federal || S.adj.state)) clearMsg('stubMsg');
+	if (hadAdj && !(S.adj.federal || S.adj.state)) {
+		clearMsg('stubMsg');
+		fieldNote(el, 'Your paystub correction no longer applies, so taxes are estimated again.');
+	}
+});
+// Say so when an entry had to be changed to an allowed value.
+document.addEventListener('change', (e) => {
+	const el = e.target,
+		{ k: key } = el.dataset;
+	if (!key || el.type !== 'number') return;
+	const kept = holder(el)[key],
+		{ min, max } = RULES[key],
+		number = (n) => n.toLocaleString('en-US');
+	const typed = parseNumber(el.value);
+	if (typed === kept) return;
+	fieldNote(
+		el,
+		typed < min || typed > max
+			? `Enter ${number(min)} to ${number(max)}. Using ${number(kept)}.`
+			: `Whole numbers only. Using ${number(kept)}.`
+	);
 });
 document.addEventListener('focusout', () => setTimeout(render));
 document.addEventListener('click', (e) => {

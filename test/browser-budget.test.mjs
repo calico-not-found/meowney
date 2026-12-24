@@ -70,6 +70,7 @@ ui('importing the wrong file explains why and changes nothing', async () => {
 
 ui('looking ahead responds to age, savings and growth', async () => {
 	const before = await money('growthTotal');
+	await click('#aheadCard summary');
 	await type('[data-k="nestEgg"]', '100000');
 	const withSavings = await money('growthTotal');
 	assert.ok(withSavings > before + 100000);

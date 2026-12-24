@@ -7,3 +7,13 @@ export const showNote = (id, kind, html) => ($(id).innerHTML = `<div class="note
 export const setValue = (el, value) => {
 	if (el !== document.activeElement || el.type === 'range') el.value = value;
 };
+// A short message under one box.
+export const clearFieldNote = (el) => el.parentElement.querySelector('.field-note')?.remove();
+export function fieldNote(el, text) {
+	clearFieldNote(el);
+	const note = document.createElement('small');
+	note.className = 'field-note';
+	note.setAttribute('role', 'status');
+	note.textContent = text;
+	el.parentElement.append(note);
+}

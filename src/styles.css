@@ -7,13 +7,14 @@
 	--mute: #575d6b;
 	--line: #d8dfe9;
 	--field: #fff;
-	--field-line: #b9c3d1;
+	--field-line: #8590a0;
 	--main: #b3261e;
 	--on-main: #fff;
 	--link: #2c5cab;
 	--save-ink: #0b6e58;
 	--lacquer: #a81f1a;
 	--c-take: #d99a00;
+	--over: #c43a31;
 	--c-tax: #c43a31;
 	--c-save: #12997c;
 	--c-other: #3b6fc4;
@@ -30,13 +31,14 @@
 		--mute: #b5a698;
 		--line: #40352f;
 		--field: #221b18;
-		--field-line: #5e4f46;
+		--field-line: #86766a;
 		--main: #d9a441;
 		--on-main: #261a08;
 		--link: #e3b765;
 		--save-ink: #8cc7a9;
 		--lacquer: #7e2420;
 		--c-take: #c6932a;
+		--over: #ec8a7f;
 		--c-tax: #c84a42;
 		--c-save: #35a586;
 		--c-other: #7088da;
@@ -90,6 +92,7 @@ header h1 span {
 }
 header label.check,
 header button.link {
+	min-height: 24px;
 	color: #fff;
 }
 header button.link {
@@ -215,6 +218,22 @@ small {
 .side {
 	position: sticky;
 	top: 16px;
+	max-height: calc(100vh - 32px);
+	overflow-y: auto;
+}
+.last {
+	grid-column: 1/-1;
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.field-note {
+	color: var(--ink);
+	margin-top: 4px;
 }
 .grid {
 	display: grid;
@@ -529,15 +548,15 @@ li {
 	font-size: 14px;
 	color: var(--link);
 }
-#budgetPeek {
+.peek {
 	float: right;
 }
-#budgetCard[open] #budgetPeek {
+details[open] > summary .peek {
 	display: none;
 }
 #budgetCard.over #budgetPeek,
 #budgetCard.over .budget-left {
-	color: var(--c-tax);
+	color: var(--over);
 }
 #growthTotal {
 	color: var(--save-ink);
@@ -607,7 +626,8 @@ li {
 	}
 	.side {
 		position: static;
-		grid-row: 2;
+		max-height: none;
+		overflow: visible;
 	}
 	.hero {
 		font-size: 40px;
@@ -633,6 +653,8 @@ li {
 @media print {
 	.side {
 		position: static;
+		max-height: none;
+		overflow: visible;
 	}
 	button {
 		display: none;

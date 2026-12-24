@@ -31,6 +31,7 @@
 			<div>
 				<section class="card">
 					<h2>About you</h2>
+					<div id="who"></div>
 					<div class="grid">
 						<label>Tax year<select data-k="year"></select></label>
 						<label
@@ -47,6 +48,35 @@
 					</div>
 					<small id="localHint" style="margin-top: 8px"></small>
 				</section>
+
+				<details class="card" id="stubCard">
+					<summary>Have a paystub? Start here</summary>
+					<p class="mute">
+						Copy the "current" column (not year-to-date) from a normal paycheck with no bonus. This sets your pay and
+						deductions, and corrects the income tax estimate to what your employer really withholds. Leave out Social
+						Security, Medicare, and state disability or leave: those are already calculated.
+					</p>
+					<div class="grid" id="stub">
+						<label
+							>Paid<select id="s-freq">
+								<option value="26">Every two weeks</option>
+								<option value="24">Twice a month</option>
+								<option value="52">Weekly</option>
+								<option value="12">Monthly</option>
+							</select></label
+						>
+						<label>Gross pay, $<input type="number" min="0" step="0.01" id="s-gross" /></label>
+						<label>Federal income tax, $<input type="number" min="0" step="0.01" id="s-fed" /></label>
+						<label>State + local income tax, $<input type="number" min="0" step="0.01" id="s-state" /></label>
+						<label>401(k), $<input type="number" min="0" step="0.01" id="s-k" /></label>
+						<label>After-tax 401(k), $<input type="number" min="0" step="0.01" id="s-after" /></label>
+						<label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa" /></label>
+						<label>Medical, dental, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
+						<label>Other after-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
+					</div>
+					<button class="main" id="applyStub">Use these numbers</button>
+					<div id="stubMsg" role="status"></div>
+				</details>
 
 				<section class="card">
 					<h2>Fill my accounts for me</h2>
@@ -92,8 +122,8 @@
 					</div>
 				</section>
 
-				<section class="card">
-					<h2>Looking ahead</h2>
+				<details class="card" id="aheadCard">
+					<summary>Looking ahead <span class="num peek" id="growthPeek"></span></summary>
 					<div class="grid">
 						<label>Retirement age<input type="number" data-k="retireAge" /></label>
 						<label>Saved for retirement so far, $<input type="number" step="1000" data-k="nestEgg" /></label>
@@ -110,10 +140,10 @@
 						<h3>Roth or traditional 401(k)?</h3>
 						<p id="rothAdvice" style="margin-top: 6px"></p>
 					</div>
-				</section>
+				</details>
 
 				<details class="card" id="budgetCard" open>
-					<summary>Monthly budget <span class="num" id="budgetPeek"></span></summary>
+					<summary>Monthly budget <span class="num peek" id="budgetPeek"></span></summary>
 					<div class="top">
 						<div class="budget-left num" id="budgetLeft"></div>
 						<button id="budgetToFloor">Use as the take-home I need</button>
@@ -130,34 +160,6 @@
 						>The 50/30/20 guideline splits after-tax pay into needs, wants and savings. It's a starting point, not a
 						rule.</small
 					>
-				</details>
-
-				<details class="card" id="stubCard">
-					<summary>Match it to my paystub</summary>
-					<p class="mute">
-						Copy the "current" column (not year-to-date) from a normal paycheck with no bonus. This sets your pay and
-						deductions, and corrects the income tax estimate to what your employer really withholds.
-					</p>
-					<div class="grid" id="stub">
-						<label
-							>Paid<select id="s-freq">
-								<option value="26">Every two weeks</option>
-								<option value="24">Twice a month</option>
-								<option value="52">Weekly</option>
-								<option value="12">Monthly</option>
-							</select></label
-						>
-						<label>Gross pay, $<input type="number" min="0" step="0.01" id="s-gross" /></label>
-						<label>Federal income tax, $<input type="number" min="0" step="0.01" id="s-fed" /></label>
-						<label>State + local income tax, $<input type="number" min="0" step="0.01" id="s-state" /></label>
-						<label>401(k), $<input type="number" min="0" step="0.01" id="s-k" /></label>
-						<label>After-tax 401(k), $<input type="number" min="0" step="0.01" id="s-after" /></label>
-						<label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa" /></label>
-						<label>Medical, dental, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
-						<label>Other after-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
-					</div>
-					<button class="main" id="applyStub">Use these numbers</button>
-					<div id="stubMsg" role="status"></div>
 				</details>
 
 				<details class="card">
@@ -192,24 +194,10 @@
 					</ul>
 					<p class="mute">For planning only. This is not tax advice.</p>
 				</details>
-
-				<section class="card">
-					<h2>Save or load a plan</h2>
-					<div class="buttons">
-						<button id="exportPlan">Export plan</button>
-						<button id="importPlan">Import plan</button>
-						<button id="exportSheet">Export for a spreadsheet</button>
-						<input type="file" id="importFile" accept=".json,application/json" hidden />
-					</div>
-					<small style="margin-top: 8px"
-						>Export makes a file with all your numbers and budget. Import it here later, or on another computer.</small
-					>
-					<div id="transferMsg" role="status"></div>
-				</section>
 			</div>
 
 			<div class="side">
-				<section class="card" aria-live="polite">
+				<section class="card">
 					<div class="top-result">
 						<div>
 							<div class="lab" id="heroLab">Monthly take-home</div>
@@ -385,9 +373,24 @@
 					<div id="limNotes"></div>
 				</section>
 			</div>
+			<section class="card last">
+				<h2>Save or load a plan</h2>
+				<div class="buttons">
+					<button id="exportPlan">Export plan</button>
+					<button id="importPlan">Import plan</button>
+					<button id="exportSheet">Export for a spreadsheet</button>
+					<input type="file" id="importFile" accept=".json,application/json" hidden />
+				</div>
+				<small style="margin-top: 8px"
+					>Export makes a file with all your numbers and budget. Import it here later, or on another computer.</small
+				>
+				<div id="transferMsg" role="status"></div>
+			</section>
+			<p class="sr" id="announce" role="status"></p>
 		</main>
 		<button id="peek" aria-label="Go to your results">
-			<span>Take-home <strong id="peekPay"></strong> a month</span><span id="peekUsed"></span>
+			<span><span id="peekCat" aria-hidden="true"></span> Take-home <strong id="peekPay"></strong> a month</span
+			><span id="peekUsed"></span>
 		</button>
 
 		<!-- script -->

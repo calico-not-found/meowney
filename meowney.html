@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-xBpsJxaIvlOfBuBzQ2goiWA9qEpN/K7tsXQJiYQUAwQ='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-jkGD7hYQJ4HGSlLIZDZ0hmwhJPmkIps/cYf58TRguag='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -22,13 +22,14 @@
 	--mute: #575d6b;
 	--line: #d8dfe9;
 	--field: #fff;
-	--field-line: #b9c3d1;
+	--field-line: #8590a0;
 	--main: #b3261e;
 	--on-main: #fff;
 	--link: #2c5cab;
 	--save-ink: #0b6e58;
 	--lacquer: #a81f1a;
 	--c-take: #d99a00;
+	--over: #c43a31;
 	--c-tax: #c43a31;
 	--c-save: #12997c;
 	--c-other: #3b6fc4;
@@ -45,13 +46,14 @@
 		--mute: #b5a698;
 		--line: #40352f;
 		--field: #221b18;
-		--field-line: #5e4f46;
+		--field-line: #86766a;
 		--main: #d9a441;
 		--on-main: #261a08;
 		--link: #e3b765;
 		--save-ink: #8cc7a9;
 		--lacquer: #7e2420;
 		--c-take: #c6932a;
+		--over: #ec8a7f;
 		--c-tax: #c84a42;
 		--c-save: #35a586;
 		--c-other: #7088da;
@@ -105,6 +107,7 @@ header h1 span {
 }
 header label.check,
 header button.link {
+	min-height: 24px;
 	color: #fff;
 }
 header button.link {
@@ -230,6 +233,22 @@ small {
 .side {
 	position: sticky;
 	top: 16px;
+	max-height: calc(100vh - 32px);
+	overflow-y: auto;
+}
+.last {
+	grid-column: 1/-1;
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.field-note {
+	color: var(--ink);
+	margin-top: 4px;
 }
 .grid {
 	display: grid;
@@ -544,15 +563,15 @@ li {
 	font-size: 14px;
 	color: var(--link);
 }
-#budgetPeek {
+.peek {
 	float: right;
 }
-#budgetCard[open] #budgetPeek {
+details[open] > summary .peek {
 	display: none;
 }
 #budgetCard.over #budgetPeek,
 #budgetCard.over .budget-left {
-	color: var(--c-tax);
+	color: var(--over);
 }
 #growthTotal {
 	color: var(--save-ink);
@@ -622,7 +641,8 @@ li {
 	}
 	.side {
 		position: static;
-		grid-row: 2;
+		max-height: none;
+		overflow: visible;
 	}
 	.hero {
 		font-size: 40px;
@@ -648,6 +668,8 @@ li {
 @media print {
 	.side {
 		position: static;
+		max-height: none;
+		overflow: visible;
 	}
 	button {
 		display: none;
@@ -676,6 +698,7 @@ li {
 			<div>
 				<section class="card">
 					<h2>About you</h2>
+					<div id="who"></div>
 					<div class="grid">
 						<label>Tax year<select data-k="year"></select></label>
 						<label
@@ -692,6 +715,35 @@ li {
 					</div>
 					<small id="localHint" style="margin-top: 8px"></small>
 				</section>
+
+				<details class="card" id="stubCard">
+					<summary>Have a paystub? Start here</summary>
+					<p class="mute">
+						Copy the "current" column (not year-to-date) from a normal paycheck with no bonus. This sets your pay and
+						deductions, and corrects the income tax estimate to what your employer really withholds. Leave out Social
+						Security, Medicare, and state disability or leave: those are already calculated.
+					</p>
+					<div class="grid" id="stub">
+						<label
+							>Paid<select id="s-freq">
+								<option value="26">Every two weeks</option>
+								<option value="24">Twice a month</option>
+								<option value="52">Weekly</option>
+								<option value="12">Monthly</option>
+							</select></label
+						>
+						<label>Gross pay, $<input type="number" min="0" step="0.01" id="s-gross" /></label>
+						<label>Federal income tax, $<input type="number" min="0" step="0.01" id="s-fed" /></label>
+						<label>State + local income tax, $<input type="number" min="0" step="0.01" id="s-state" /></label>
+						<label>401(k), $<input type="number" min="0" step="0.01" id="s-k" /></label>
+						<label>After-tax 401(k), $<input type="number" min="0" step="0.01" id="s-after" /></label>
+						<label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa" /></label>
+						<label>Medical, dental, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
+						<label>Other after-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
+					</div>
+					<button class="main" id="applyStub">Use these numbers</button>
+					<div id="stubMsg" role="status"></div>
+				</details>
 
 				<section class="card">
 					<h2>Fill my accounts for me</h2>
@@ -737,8 +789,8 @@ li {
 					</div>
 				</section>
 
-				<section class="card">
-					<h2>Looking ahead</h2>
+				<details class="card" id="aheadCard">
+					<summary>Looking ahead <span class="num peek" id="growthPeek"></span></summary>
 					<div class="grid">
 						<label>Retirement age<input type="number" data-k="retireAge" /></label>
 						<label>Saved for retirement so far, $<input type="number" step="1000" data-k="nestEgg" /></label>
@@ -755,10 +807,10 @@ li {
 						<h3>Roth or traditional 401(k)?</h3>
 						<p id="rothAdvice" style="margin-top: 6px"></p>
 					</div>
-				</section>
+				</details>
 
 				<details class="card" id="budgetCard" open>
-					<summary>Monthly budget <span class="num" id="budgetPeek"></span></summary>
+					<summary>Monthly budget <span class="num peek" id="budgetPeek"></span></summary>
 					<div class="top">
 						<div class="budget-left num" id="budgetLeft"></div>
 						<button id="budgetToFloor">Use as the take-home I need</button>
@@ -775,34 +827,6 @@ li {
 						>The 50/30/20 guideline splits after-tax pay into needs, wants and savings. It's a starting point, not a
 						rule.</small
 					>
-				</details>
-
-				<details class="card" id="stubCard">
-					<summary>Match it to my paystub</summary>
-					<p class="mute">
-						Copy the "current" column (not year-to-date) from a normal paycheck with no bonus. This sets your pay and
-						deductions, and corrects the income tax estimate to what your employer really withholds.
-					</p>
-					<div class="grid" id="stub">
-						<label
-							>Paid<select id="s-freq">
-								<option value="26">Every two weeks</option>
-								<option value="24">Twice a month</option>
-								<option value="52">Weekly</option>
-								<option value="12">Monthly</option>
-							</select></label
-						>
-						<label>Gross pay, $<input type="number" min="0" step="0.01" id="s-gross" /></label>
-						<label>Federal income tax, $<input type="number" min="0" step="0.01" id="s-fed" /></label>
-						<label>State + local income tax, $<input type="number" min="0" step="0.01" id="s-state" /></label>
-						<label>401(k), $<input type="number" min="0" step="0.01" id="s-k" /></label>
-						<label>After-tax 401(k), $<input type="number" min="0" step="0.01" id="s-after" /></label>
-						<label>HSA, $<input type="number" min="0" step="0.01" id="s-hsa" /></label>
-						<label>Medical, dental, other pre-tax, $<input type="number" min="0" step="0.01" id="s-pre" /></label>
-						<label>Other after-tax deductions, $<input type="number" min="0" step="0.01" id="s-post" /></label>
-					</div>
-					<button class="main" id="applyStub">Use these numbers</button>
-					<div id="stubMsg" role="status"></div>
 				</details>
 
 				<details class="card">
@@ -837,24 +861,10 @@ li {
 					</ul>
 					<p class="mute">For planning only. This is not tax advice.</p>
 				</details>
-
-				<section class="card">
-					<h2>Save or load a plan</h2>
-					<div class="buttons">
-						<button id="exportPlan">Export plan</button>
-						<button id="importPlan">Import plan</button>
-						<button id="exportSheet">Export for a spreadsheet</button>
-						<input type="file" id="importFile" accept=".json,application/json" hidden />
-					</div>
-					<small style="margin-top: 8px"
-						>Export makes a file with all your numbers and budget. Import it here later, or on another computer.</small
-					>
-					<div id="transferMsg" role="status"></div>
-				</section>
 			</div>
 
 			<div class="side">
-				<section class="card" aria-live="polite">
+				<section class="card">
 					<div class="top-result">
 						<div>
 							<div class="lab" id="heroLab">Monthly take-home</div>
@@ -1030,9 +1040,24 @@ li {
 					<div id="limNotes"></div>
 				</section>
 			</div>
+			<section class="card last">
+				<h2>Save or load a plan</h2>
+				<div class="buttons">
+					<button id="exportPlan">Export plan</button>
+					<button id="importPlan">Import plan</button>
+					<button id="exportSheet">Export for a spreadsheet</button>
+					<input type="file" id="importFile" accept=".json,application/json" hidden />
+				</div>
+				<small style="margin-top: 8px"
+					>Export makes a file with all your numbers and budget. Import it here later, or on another computer.</small
+				>
+				<div id="transferMsg" role="status"></div>
+			</section>
+			<p class="sr" id="announce" role="status"></p>
 		</main>
 		<button id="peek" aria-label="Go to your results">
-			<span>Take-home <strong id="peekPay"></strong> a month</span><span id="peekUsed"></span>
+			<span><span id="peekCat" aria-hidden="true"></span> Take-home <strong id="peekPay"></strong> a month</span
+			><span id="peekUsed"></span>
 		</button>
 
 		<script>
@@ -1857,6 +1882,16 @@ const showNote = (id, kind, html) => ($(id).innerHTML = `<div class="note ${kind
 const setValue = (el, value) => {
 	if (el !== document.activeElement || el.type === 'range') el.value = value;
 };
+// A short message under one box.
+const clearFieldNote = (el) => el.parentElement.querySelector('.field-note')?.remove();
+function fieldNote(el, text) {
+	clearFieldNote(el);
+	const note = document.createElement('small');
+	note.className = 'field-note';
+	note.setAttribute('role', 'status');
+	note.textContent = text;
+	el.parentElement.append(note);
+}
 
 // Keeps a plan in this browser, but only once someone ticks "Remember my numbers".
 
@@ -1905,7 +1940,7 @@ const onOtherTab = (react) =>
 // Draws the budget and reports edits. Category names are typed by people, so they are only ever set as values.
 
 const GROUPS = {
-	needs: { title: 'Needs', hint: 'Things you must pay' },
+	needs: { title: 'Needs', hint: 'Things you must pay. Leave out health costs already taken from your paycheck.' },
 	wants: { title: 'Wants', hint: 'Nice to have' },
 	savings: { title: 'Savings', hint: 'On top of what your paycheck already saves' }
 };
@@ -1995,14 +2030,19 @@ const pair = (i, key, name) => {
 	const at = `data-p="${i}"`;
 	return `<div class="row"><input type="range" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay"><label><input type="number" min="0" step="0.1" ${at} data-pct="${key}" aria-label="${name}, percent of pay">%</label><label>$<input type="number" min="0" step="100" ${at} data-amt="${key}" aria-label="${name}, dollars a year">a year</label><button ${at} data-max="${key}" aria-label="${name}, contribute the maximum">Max</button></div>`;
 };
+$('who').innerHTML = [0, 1]
+	.map(
+		(i) => `<div id="who${i}"><h3 class="who" style="margin:0 0 8px">${i ? 'Spouse' : 'You'}</h3>
+  <div class="grid" style="margin-bottom:14px">
+    <label>Yearly pay before tax, $<input type="number" min="0" step="1000" data-p="${i}" data-k="salary"></label>
+    <label>Age at end of year<input type="number" min="16" max="100" data-p="${i}" data-k="age"></label>
+  </div></div>`
+	)
+	.join('');
 $('people').innerHTML = [0, 1]
 	.map(
 		(i) => `<div class="person" id="person${i}">
   <h3 class="who" style="margin:${i ? 22 : 0}px 0 10px">${i ? 'Spouse' : 'You'}</h3>
-  <div class="grid" style="margin-bottom:14px">
-    <label>Yearly pay before tax, $<input type="number" min="0" step="1000" data-p="${i}" data-k="salary"></label>
-    <label>Age at end of year<input type="number" min="16" max="100" data-p="${i}" data-k="age"></label>
-  </div>
   <div class="contrib">
     <div class="top"><h3>401(k)</h3><select data-p="${i}" data-k="kType" aria-label="401(k) type"><option value="trad">Traditional (pre-tax)</option><option value="roth">Roth (after tax)</option></select></div>
     <label class="check" style="margin:6px 0"><input type="checkbox" data-p="${i}" data-k="plan">I have a 401(k) or 403(b) at work</label>
@@ -2046,6 +2086,17 @@ document.querySelectorAll('input[type=number][data-k]').forEach((el) => {
 	el.max = rule.max;
 });
 
+const EXAMPLE = JSON.stringify(cleanState(DEFAULTS));
+// Screen readers hear only the take-home, once the numbers settle.
+let announced, announceTimer;
+function announce(message) {
+	clearTimeout(announceTimer);
+	announced ??= message; // nothing to say when the page opens
+	announceTimer = setTimeout(() => {
+		if (message !== announced) $('announce').textContent = announced = message;
+	}, 800);
+}
+
 function render() {
 	const r = compute(S),
 		Y = FED[S.year],
@@ -2060,8 +2111,8 @@ function render() {
 		const v = holder(el)[el.dataset.k];
 		el.type === 'checkbox' ? (el.checked = v) : setValue(el, typeof v === 'number' ? +v.toFixed(2) : v);
 	});
-	$('person1').hidden = !joint;
-	$('person0').querySelector('.who').hidden = !joint;
+	$('person1').hidden = $('who1').hidden = !joint;
+	document.querySelectorAll('.who').forEach((el) => (el.hidden = !joint));
 	$('localHint').textContent = LOCAL[S.state] || '';
 	$('hsaRow').hidden = S.hsaCover === 'none';
 
@@ -2180,7 +2231,9 @@ function render() {
 			.join('') +
 		line('Take-home', r.net, 'total', '<span class="key" style="background:var(--c-take)"></span>');
 
-	const feeling = mood(r);
+	// Don't judge numbers nobody entered.
+	const example = JSON.stringify(S) === EXAMPLE,
+		feeling = example ? 'calm' : mood(r);
 	const cat = $('cat');
 	if (cat.dataset.mood !== feeling || !cat.classList.contains('wave')) {
 		cat.dataset.mood = feeling;
@@ -2200,8 +2253,11 @@ function render() {
 			.join(' and ');
 	$('catSay').textContent = {
 		celebrating: `恭喜发财 (congratulations, and may you get rich)! You maxed out your ${accounts}.`,
-		calm:
-			used === null ? 'Money is coming your way.' : `Over halfway: ${percent} of your ${accounts} limit. Keep going!`,
+		calm: example
+			? 'These are example numbers. Enter yours to get started.'
+			: used === null
+				? 'Money is coming your way.'
+				: `Over halfway: ${percent} of your ${accounts} limit. Keep going!`,
 		crying: `吃土 (eating dirt, or broke)! You're at ${percent} of your ${accounts} limit. Reach 50% to cheer the cat up.`,
 		worried: r.net < 0 ? "Uh oh, that's more than you earn." : "Psst, you're leaving free money on the table."
 	}[feeling];
@@ -2209,7 +2265,9 @@ function render() {
 	$('usedLine').hidden = used === null;
 	$('usedText').textContent = `${percent} of your ${accounts} limit used`;
 	$('usedMeter').style.width = (used ?? 0) * 100 + '%';
+	$('peekCat').textContent = { celebrating: '🤑', calm: '😺', crying: '😿', worried: '🙀' }[feeling];
 	$('peekPay').textContent = usd(m(r.net));
+	announce(`${$('heroLab').textContent} ${usd(m(r.net))}`);
 	$('peekUsed').textContent = used === null ? '' : `${percent} of limits`;
 
 	const alerts = [],
@@ -2325,6 +2383,7 @@ function renderSteps(r) {
 function renderOutlook(r) {
 	const p = projectSavings(S, r);
 	$('growthTotal').textContent = usd(p.total);
+	$('growthPeek').textContent = `${usd(p.total)} by ${S.retireAge}`;
 	$('growthSub').textContent =
 		p.years > 0
 			? `by age ${S.retireAge}, in today's dollars. That could pay about ${usd(p.monthlyIncome)} a month.`
@@ -2384,8 +2443,29 @@ document.addEventListener('input', (e) => {
 	const value =
 		el.type === 'checkbox' ? el.checked : el.type === 'number' || key === 'year' ? parseNumber(el.value) : el.value;
 	const hadAdj = S.adj.federal || S.adj.state;
+	clearFieldNote(el);
 	update(setField(S, person, key, value));
-	if (hadAdj && !(S.adj.federal || S.adj.state)) clearMsg('stubMsg');
+	if (hadAdj && !(S.adj.federal || S.adj.state)) {
+		clearMsg('stubMsg');
+		fieldNote(el, 'Your paystub correction no longer applies, so taxes are estimated again.');
+	}
+});
+// Say so when an entry had to be changed to an allowed value.
+document.addEventListener('change', (e) => {
+	const el = e.target,
+		{ k: key } = el.dataset;
+	if (!key || el.type !== 'number') return;
+	const kept = holder(el)[key],
+		{ min, max } = RULES[key],
+		number = (n) => n.toLocaleString('en-US');
+	const typed = parseNumber(el.value);
+	if (typed === kept) return;
+	fieldNote(
+		el,
+		typed < min || typed > max
+			? `Enter ${number(min)} to ${number(max)}. Using ${number(kept)}.`
+			: `Whole numbers only. Using ${number(kept)}.`
+	);
 });
 document.addEventListener('focusout', () => setTimeout(render));
 document.addEventListener('click', (e) => {

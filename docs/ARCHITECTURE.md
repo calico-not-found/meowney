@@ -23,17 +23,18 @@ Every change makes a new plan object, and the whole page is redrawn from it. Not
 
 Listed in build order. A module may only import from those above it; the build enforces this.
 
-| File in `src/`                        | Job                                                                          |
-| ------------------------------------- | ---------------------------------------------------------------------------- |
-| `tax-data.js`                         | Limits, brackets and state rules by year. Data only.                         |
-| `calculate.js`                        | `compute(plan)`: contributions, taxes and take-home, all yearly.             |
-| `inputs.js`                           | Defaults, and the rules every value must pass.                               |
-| `plan.js`                             | Changes to a plan: contributions, filling accounts, paystub, the cat's mood. |
-| `budget.js`                           | Budget categories and the 50/30/20 comparison.                               |
-| `insights.js`                         | Savings growth, and Roth compared with traditional.                          |
-| `transfer.js`                         | Plan export and import, and spreadsheet export.                              |
-| `page.js`, `budget-view.js`, `app.js` | The only code that touches the page or browser storage.                      |
-| `index.html`, `styles.css`            | Page template and styles.                                                    |
+| File in `src/`                        | Job                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------- |
+| `tax-data.js`                         | Limits, brackets and state rules by year. Data only.                          |
+| `calculate.js`                        | `compute(plan)`: contributions, taxes and take-home, all yearly.              |
+| `inputs.js`                           | Defaults, and the rules every value must pass.                                |
+| `plan.js`                             | Changes to a plan: contributions, filling accounts, paystub, the cat's mood.  |
+| `budget.js`                           | Budget categories and the 50/30/20 comparison.                                |
+| `insights.js`                         | Savings growth, and Roth compared with traditional.                           |
+| `transfer.js`                         | Plan export and import, and spreadsheet export.                               |
+| `storage.js`                          | Saves, loads and forgets a plan in this browser, and follows other open tabs. |
+| `page.js`, `budget-view.js`, `app.js` | The only code that draws or reads the page.                                   |
+| `index.html`, `styles.css`            | Page template and styles.                                                     |
 
 `tools/build.mjs` puts these into `meowney.html`, which is committed so it can be downloaded and sent as is. `npm run lint` fails if it doesn't match the source.
 
@@ -74,14 +75,14 @@ The page shows these steps with the person's own numbers, under "How this is cal
 
 ## Security
 
-| Risk                  | Protection                                                                                                     |
-| --------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Numbers leaking       | The content security policy blocks all network requests.                                                       |
-| Injected code         | Only the script whose hash is in the policy can run. Typed text is set as a value, never as HTML.              |
-| Bad or hostile values | Typed, saved, paystub and imported values all pass through `RULES` in `inputs.js`. Unknown fields are dropped. |
-| Hostile plan files    | Size limit, format check, then the same rules.                                                                 |
-| Spreadsheet formulas  | Exported names that start like a formula are made plain text.                                                  |
-| Shared computers      | Nothing is saved unless "Remember my numbers" is ticked.                                                       |
+| Risk                  | Protection                                                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Numbers leaking       | The content security policy blocks all network requests.                                                              |
+| Injected code         | Only the script whose hash is in the policy can run. Typed text is set as a value, never as HTML.                     |
+| Bad or hostile values | Typed, saved, paystub and imported values all pass through `RULES` in `inputs.js`. Unknown fields are dropped.        |
+| Hostile plan files    | Size limit, format check, then the same rules.                                                                        |
+| Spreadsheet formulas  | Exported names that start like a formula are made plain text.                                                         |
+| Shared computers      | Nothing is saved unless "Remember my numbers" is ticked. Saved numbers are deleted only by unticking it or resetting. |
 
 What this can't cover: saved numbers and exported files aren't encrypted, browser extensions can read the page, and someone could alter the file before passing it on.
 
