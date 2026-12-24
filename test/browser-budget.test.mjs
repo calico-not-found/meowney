@@ -39,7 +39,7 @@ ui('budget: total becomes the take-home target', async () => {
 ui('export then import restores everything, and can be undone', async () => {
 	const dir = await downloads();
 	await type(at('k', 'salary'), '123456');
-	await choose('[data-k="state"]', 'NY');
+	await choose('[data-k="state"]', 'OK');
 	await type(field(2, 'name'), 'Cat food');
 	await type(field(2, 'amount'), '77');
 	await click('#exportPlan');
@@ -54,7 +54,7 @@ ui('export then import restores everything, and can be undone', async () => {
 	await uploadFile('#importFile', join(dir, 'meowney-plan.json'));
 	assert.equal(await text('hero'), hero);
 	assert.equal(await value(field(2, 'name')), 'Cat food');
-	assert.equal(await value('[data-k="state"]'), 'NY');
+	assert.equal(await value('[data-k="state"]'), 'OK');
 	await click('#transferMsg [data-undo]');
 	assert.equal(await text('hero'), fresh);
 });
@@ -86,7 +86,7 @@ ui('an imported file cannot add HTML, and is not saved without permission', asyn
 	await uploadFile('#importFile', file);
 	assert.equal(await value(field(0, 'name')), '<img src=x onerror=alert(1)>');
 	assert.equal(await ev("document.querySelectorAll('img, #budget b').length"), 0);
-	assert.equal(await value('[data-k="state"]'), 'CA');
+	assert.equal(await value('[data-k="state"]'), 'MA');
 	assert.equal(await ev('localStorage.length'), 0);
 });
 
@@ -101,7 +101,8 @@ ui('files that are too large or from another version say so, and the same file c
 	assert.match(await text('transferMsg'), /different version/);
 	writeFileSync(file, '{"format":"meowney-plan","version":1,"plan":{"state":"TX"}}');
 	await uploadFile('#importFile', file);
-	assert.equal(await value('[data-k="state"]'), 'TX');
+	assert.equal(await value('[data-k="state"]'), 'other');
+	assert.match(await text('transferMsg'), /TX, isn't included, so enter your state tax rate/);
 });
 
 ui('the budget folds away but still shows what is left', async () => {

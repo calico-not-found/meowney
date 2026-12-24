@@ -38,7 +38,7 @@ test('Roth or traditional: savings follow the tax bracket, whichever type is cho
 		near(t.saved, 2200);
 		near(t.rate, 22);
 	}
-	near(E.traditionalSavings(plan({ state: 'NC' }, { kPct: 10 })).rate, 25.49);
+	near(E.traditionalSavings(plan({ state: 'OK' }, { kPct: 10 })).rate, 26.5);
 	assert.equal(E.traditionalSavings(plan()), null);
 });
 

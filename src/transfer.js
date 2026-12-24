@@ -1,5 +1,5 @@
 // Turns a plan into files and back. Imported files may come from anyone, so nothing in them is trusted.
-import { cleanState } from './inputs.js';
+import { cleanState, droppedState } from './inputs.js';
 import { compute } from './calculate.js';
 
 const FORMAT = 'meowney-plan',
@@ -8,8 +8,19 @@ export const MAX_IMPORT_BYTES = 100_000;
 
 export const toFile = (s) => JSON.stringify({ format: FORMAT, version: VERSION, plan: s }, null, 2) + '\n';
 
-// Returns { plan }, or { problem } saying why the file can't be used.
-// oldYear is set when the plan was for a tax year this version doesn't have.
+// oldYear and oldState are set when the plan used a tax year or state this version doesn't have.
+export function readPlan(raw) {
+	const plan = cleanState(raw),
+		oldState = droppedState(raw),
+		{ year } = raw;
+	return {
+		plan,
+		...(Number.isInteger(year) && year !== plan.year && { oldYear: year }),
+		...(oldState && { oldState })
+	};
+}
+
+// Returns the same, or { problem } saying why the file can't be used.
 export function fromFile(text) {
 	let file;
 	if (text.length > MAX_IMPORT_BYTES) return { problem: 'too-large' };
@@ -20,9 +31,7 @@ export function fromFile(text) {
 	}
 	if (file?.format !== FORMAT || !file.plan || typeof file.plan !== 'object') return { problem: 'not-a-plan' };
 	if (file.version !== VERSION) return { problem: 'other-version' };
-	const plan = cleanState(file.plan),
-		{ year } = file.plan;
-	return Number.isInteger(year) && year !== plan.year ? { plan, oldYear: year } : { plan };
+	return readPlan(file.plan);
 }
 
 // Quotes every cell, and stops spreadsheets from running a category name as a formula.
@@ -38,8 +47,8 @@ export function toSpreadsheet(s) {
 		row('Pay', 'Pay before tax', r.gross),
 		row('Taxes', 'Federal income tax', r.federal),
 		row('Taxes', 'Social Security and Medicare', r.fica),
-		row('Taxes', 'State and local income tax', r.state),
-		row('Taxes', 'State disability and leave programs', r.programs),
+		row('Taxes', 'State income tax', r.state),
+		row('Taxes', 'State paid leave', r.programs),
 		row('Saved from pay', '401(k)', r.k),
 		row('Saved from pay', 'After-tax 401(k)', r.after),
 		row('Saved from pay', 'IRA', r.ira),

@@ -36,9 +36,9 @@ export function setField(s, person, key, value) {
 	if (key === 'age' && value < RULES.age.min) return s;
 	const old = person === null ? s[key] : s.persons[person][key];
 	const out = change(s, person, key, cleanValue(RULES[key], value, old));
-	if (key === 'state') out.localPct = out.state === 'MD' ? 3.2 : 0;
+	if (key === 'kids') out.kidsUnder13 = out.kids;
 	// A paystub correction only holds for the tax situation it was measured in.
-	if (['state', 'status', 'year', 'localPct', 'kids', 'salary'].includes(key)) out.adj = NO_ADJ;
+	if (['state', 'status', 'year', 'statePct', 'kids', 'kidsUnder13', 'salary'].includes(key)) out.adj = NO_ADJ;
 	return out;
 }
 

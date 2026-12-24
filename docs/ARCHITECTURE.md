@@ -43,7 +43,7 @@ Listed in build order. A module may only import from those above it; the build e
 1. **401(k):** employee limit by age, then the match, then after-tax money. Everything except catch-up shares the yearly total cap.
 2. **HSA and premiums:** taken from the first person's pay.
 3. **IRA:** limits depend on income after steps 1 and 2.
-4. **Taxes:** federal, state and local, Social Security and Medicare, and state programs.
+4. **Taxes:** federal, Social Security and Medicare, state, and state paid leave.
 5. **Take-home:** pay minus taxes, savings and other deductions.
 
 **Backdoor Roth IRA:** the full limit applies at any income and there is no deduction. If the person has pre-tax IRA money, the taxable share is `balance / (balance + contribution)`. That share is added to taxable income, but not to payroll tax or to the Roth income test.
@@ -54,22 +54,22 @@ Listed in build order. A module may only import from those above it; the build e
 
 ## From pay to budget
 
-The page shows these steps with the person's own numbers, under "How this is calculated" in the budget. `paySteps` in `insights.js` lists them. The example is the starting plan: single, California, 2027.
+The page shows these steps with the person's own numbers, under "How this is calculated" in the budget. `paySteps` in `insights.js` lists them. The example is the starting plan: single, Massachusetts, 2027.
 
-| Step                                  | A year      | Worked out on                                                                 |
-| ------------------------------------- | ----------- | ----------------------------------------------------------------------------- |
-| Pay before tax                        | $85,000     |                                                                               |
-| − Health premiums, HSA                | $1,800      | Taken out first. They lower federal income tax, Social Security and Medicare. |
-| − Traditional 401(k)                  | $8,500      | Lowers income tax, but not Social Security or Medicare.                       |
-| − Federal income tax                  | $7,324      | $74,700 left after the steps above, less the standard deduction               |
-| − Social Security and Medicare        | $6,365      | Pay less premiums and HSA                                                     |
-| − State income tax                    | $2,641      | The state's own rules. A few states tax some of the contributions above.      |
-| − State disability and leave programs | $1,190      | Pay                                                                           |
-| − Roth 401(k), after-tax 401(k), IRA  | $4,250      | After tax. A traditional IRA may also lower income tax.                       |
-| **= Take-home**                       | **$52,931** | $4,411 a month                                                                |
+| Step                                 | A year      | Worked out on                                                                 |
+| ------------------------------------ | ----------- | ----------------------------------------------------------------------------- |
+| Pay before tax                       | $85,000     |                                                                               |
+| − Health premiums, HSA               | $1,800      | Taken out first. They lower federal income tax, Social Security and Medicare. |
+| − Traditional 401(k)                 | $8,500      | Lowers income tax, but not Social Security or Medicare.                       |
+| − Federal income tax                 | $7,324      | $74,700 left after the steps above, less the standard deduction               |
+| − Social Security and Medicare       | $6,365      | Pay less premiums and HSA                                                     |
+| − State income tax                   | $3,415      | $74,700, less the state's own deductions and exemptions                       |
+| − State paid leave                   | $391        | Pay, up to the Social Security wage cap                                       |
+| − Roth 401(k), after-tax 401(k), IRA | $4,250      | After tax. A traditional IRA may also lower income tax.                       |
+| **= Take-home**                      | **$52,956** | $4,413 a month                                                                |
 
 - **Left to plan** is monthly take-home minus every budget category.
-- **The 50/30/20 guideline** uses take-home plus what is saved from pay ($5,473 a month here), so retirement money counts toward the 20%.
+- **The 50/30/20 guideline** uses take-home plus what is saved from pay ($5,475 a month here), so retirement money counts toward the 20%.
 - **Employer match** is in neither figure, because it goes straight into the 401(k).
 - **Paystub corrections** are added to the federal and state income tax steps.
 
@@ -97,23 +97,24 @@ Add tests for behavior, tax rules, security and edge cases. Skip trivial helpers
 
 ## Known simplifications
 
-- California, Hawaii, Ohio, New Mexico and the Alaska and Oregon payroll items were checked against state sources in December 2026. Other states come from the Tax Foundation's table and still need that check.
-- Only California and Hawaii have their own head of household brackets. Other states use their single ones.
-- Alaska's 2027 wage cap wasn't confirmed, so 2026's is used.
+- Only Massachusetts and Oklahoma have their own rules. For any other state, people enter a rate, applied to pay after pre-tax contributions. The rules for all states, not fully checked, are in the git history before December 24, 2026.
+- Not published when added: Massachusetts's 2027 surtax threshold and Oklahoma's 2027 instructions. 2026's figures are used.
+- Massachusetts: no rent deduction, or credit for older or disabled dependents. Oklahoma: no child care credit.
 - Refundable credits are shown as a possible refund, never as take-home. Children aged 17 or older aren't counted.
-- State taxes are close estimates. Most 2027 state brackets weren't published when the data was collected, so 2027 starts from 2026 with known changes.
 - No bonuses, self-employment, investment income or itemized deductions.
-- Conversions are taxed by every state with an income tax, although some states exempt part of them.
 - Growth uses one steady rate, and assumes contributions never change.
+
+## Adding a state
+
+Read the state's tax form instructions or law first, not a summary table. Then add its figures to `STATES` in `src/tax-data.js`, a function beside `massachusettsTax` in `src/calculate.js`, and hand-worked results for each filing status to `test/states.test.mjs`.
 
 ## Yearly update
 
 Usually in November, once the IRS and Social Security publish the new figures. Only `src/tax-data.js` changes, using 2028 as the example:
 
 1. **`FED`:** add a 2028 block with the new federal limits and brackets. Leave out `senior` from 2029, when that deduction ends.
-2. **`STATES`:** add `STATES_2028`, starting with `...STATES_2027`, and list only the states that changed. Earlier changes carry forward, and past years keep their results.
-3. **`PROGRAMS`:** add 2028 state disability and leave rates.
-4. **`FIXED`:** check that nothing in it changed by law.
-5. Add a few 2028 results worked out by hand to `test/taxes.test.mjs`, then run `npm run build` and the checks.
+2. **`STATES`:** add `STATES_2028`, starting with `...STATES_2027`, and change what is new for each state, including the paid leave rate. Past years keep their results.
+3. **`FIXED`:** check that nothing in it changed by law.
+4. Add a few 2028 results worked out by hand to `test/taxes.test.mjs` and `test/states.test.mjs`, then run `npm run build` and the checks.
 
 The year menu and the starting year follow `FED` automatically. A test fails if a year is missing any part. Copies already sent to people don't update themselves, so send the new `meowney.html`.

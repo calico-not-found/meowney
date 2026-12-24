@@ -14,8 +14,8 @@ test('backdoor Roth IRA works at any income, with the normal limit by age', () =
 });
 
 test('a clean backdoor conversion adds no tax and gives no deduction', () => {
-	const without = run({ state: 'CA' }, { ...backdoor, iraPct: 0 }),
-		with_ = run({ state: 'CA' }, backdoor);
+	const without = run({ state: 'MA' }, { ...backdoor, iraPct: 0 }),
+		with_ = run({ state: 'MA' }, backdoor);
 	near(with_.taxes, without.taxes);
 	near(without.net - with_.net, 7500);
 });
@@ -25,7 +25,7 @@ test('existing pre-tax IRA money makes a matching share of the conversion taxabl
 	const old = { ...backdoor, iraBalance: 22500 };
 	near(me({}, old).converted, 5625);
 	near(run({}, old).federal - run({}, backdoor).federal, 1968.75);
-	near(run({ state: 'NC' }, old).state - run({ state: 'NC' }, backdoor).state, 196.31);
+	near(run({ state: 'OK' }, old).state - run({ state: 'OK' }, backdoor).state, 253.13);
 	near(run({}, old).fica, run({}, backdoor).fica, 0.01, 'conversions are not wages');
 });
 

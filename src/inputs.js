@@ -8,9 +8,10 @@ const YEARS = Object.keys(FED).map(Number);
 export const DEFAULTS = {
 	year: Math.max(...YEARS),
 	status: 'single',
-	state: 'CA',
+	state: 'MA',
 	kids: 0,
-	localPct: 0,
+	kidsUnder13: 0,
+	statePct: 0,
 	floor: 3500,
 	hsaCover: 'none',
 	hsaPct: 0,
@@ -74,7 +75,8 @@ export const RULES = {
 	iraType: { choices: ['trad', 'roth', 'backdoor'] },
 	kids: { min: 0, max: 12, whole: true },
 	age: { min: 16, max: 100, whole: true },
-	localPct: { min: 0, max: 6 },
+	kidsUnder13: { min: 0, max: 12, whole: true },
+	statePct: { min: 0, max: 15 },
 	salary: money,
 	floor: money,
 	pretaxMo: money,
@@ -121,6 +123,9 @@ export function parseNumber(text) {
 	const n = String(text).trim() === '' ? 0 : Number(text);
 	return Number.isFinite(n) ? n : 0;
 }
+// Earlier versions had every state. Those plans now use 'other', where people enter their own rate.
+export const droppedState = (raw) =>
+	/^[A-Z]{2}$/.test(raw?.state) && !RULES.state.choices.includes(raw.state) ? raw.state : null;
 // Rebuild a plan from known fields only, so nothing unexpected gets past this point.
 export function cleanState(raw) {
 	const obj = (v) => (v && typeof v === 'object' ? v : {});
@@ -130,11 +135,12 @@ export function cleanState(raw) {
 		saved = obj(raw),
 		savedAdj = obj(saved.adj),
 		savedPersons = Array.isArray(saved.persons) ? saved.persons : [];
+	const moved = droppedState(saved);
 	return {
-		...group(top, saved),
+		...group(top, moved ? { ...saved, state: 'other' } : saved),
 		adj: {
 			federal: cleanValue(RULES.federal, savedAdj.federal, 0),
-			state: cleanValue(RULES.stateAdj, savedAdj.state, 0)
+			state: moved ? 0 : cleanValue(RULES.stateAdj, savedAdj.state, 0)
 		},
 		budget: Array.isArray(saved.budget)
 			? saved.budget.slice(0, MAX_CATEGORIES).map((item) => group({ group: 'needs', name: '', amount: 0 }, item))

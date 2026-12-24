@@ -11,11 +11,11 @@ import { readSaved } from '../src/storage.js';
 
 export const E = { ...taxData, ...calculate, ...inputs, ...planning, ...budget, ...insights, ...transfer, readSaved };
 
-// A plain plan: Texas, 2027, single, $100k, no contributions or deductions.
+// A plain plan: no state tax, 2027, single, $100k, no contributions or deductions.
 export const plan = (top = {}, me = {}, spouse = {}) => ({
 	...E.DEFAULTS,
 	year: 2027, // fixed, so adding a tax year doesn't change expected results
-	state: 'TX',
+	state: 'other',
 	pretaxMo: 0,
 	...top,
 	persons: [
@@ -53,7 +53,8 @@ export function randomPlan({ next, pick }) {
 		status: pick(E.RULES.status.choices),
 		state: pick(E.RULES.state.choices),
 		kids: pick([0, 0, 1, 3]),
-		localPct: pick([0, 3]),
+		kidsUnder13: pick([0, 1]),
+		statePct: pick([0, 4]),
 		hsaCover: pick(['none', 'self', 'family']),
 		hsaPct: 10 * next(),
 		hsaEmployer: pick([0, 1000]),

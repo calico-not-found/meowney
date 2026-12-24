@@ -81,7 +81,7 @@ test('a tampered plan file is cleaned like any other input', () => {
 	const text = `{"format":"meowney-plan","version":1,"plan":{"state":"constructor","kids":-4,"__proto__":{"polluted":1},
 		"persons":[{"salary":1e300,"iraType":"<img>"}],"budget":[{"group":"<b>","name":{"a":1},"amount":"9"},null]}}`;
 	const { plan: s } = E.fromFile(text);
-	assert.deepEqual([s.state, s.kids, s.persons[0].salary, s.persons[0].iraType], ['CA', 0, E.MAX_MONEY, 'roth']);
+	assert.deepEqual([s.state, s.kids, s.persons[0].salary, s.persons[0].iraType], ['MA', 0, E.MAX_MONEY, 'roth']);
 	assert.deepEqual(s.budget, [
 		{ group: 'needs', name: '', amount: 0 },
 		{ group: 'needs', name: '', amount: 0 }
@@ -103,7 +103,7 @@ test('spreadsheet export adds up, and category names cannot become formulas', ()
 
 test('paystub corrections survive export and import', () => {
 	const stub = E.cleanStub({ freq: 26, gross: 4000, fed: 420, state: 170, k: 400 });
-	const s = E.applyPaystub(plan({ state: 'CA' }), stub).state;
+	const s = E.applyPaystub(plan({ state: 'MA' }), stub).state;
 	assert.notEqual(s.adj.federal, 0);
 	const back = E.fromFile(E.toFile(s)).plan;
 	assert.deepEqual(back.adj, s.adj);
@@ -118,12 +118,12 @@ test('the largest plan the page allows can still be imported', () => {
 });
 
 test('a file from before a field existed opens with the default for it', () => {
-	const file = JSON.parse(E.toFile(plan({ state: 'NY' })));
+	const file = JSON.parse(E.toFile(plan({ state: 'OK' })));
 	delete file.plan.budget;
 	delete file.plan.retireAge;
 	delete file.plan.persons[0].iraBalance;
 	const { plan: s } = E.fromFile(JSON.stringify(file));
-	assert.deepEqual([s.state, s.budget, s.retireAge], ['NY', E.DEFAULTS.budget, E.DEFAULTS.retireAge]);
+	assert.deepEqual([s.state, s.budget, s.retireAge], ['OK', E.DEFAULTS.budget, E.DEFAULTS.retireAge]);
 	assert.equal(s.persons[0].iraBalance, 0);
 });
 
@@ -149,7 +149,7 @@ test('a plan for a year this version does not have says so', () => {
 });
 
 test('saved plans load from the current and the older format, and nothing else', () => {
-	const s = E.cleanState(plan({ state: 'NY' }));
+	const s = E.cleanState(plan({ state: 'OK' }));
 	assert.deepEqual(E.readSaved(E.toFile(s)), { plan: s });
 	assert.deepEqual(E.readSaved(JSON.stringify(s)), { plan: s });
 	for (const text of ['', '{', 'null', '{"a":1}']) assert.equal(E.readSaved(text).problem, 'not-a-plan', text);

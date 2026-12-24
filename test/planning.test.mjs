@@ -61,7 +61,7 @@ const stub = (over) =>
 
 test('a paystub sets pay and deductions for every pay schedule', () => {
 	for (const freq of [12, 24, 26, 52]) {
-		const { state } = E.applyPaystub(plan({ state: 'CA' }, { iraPct: 5 }), stub({ freq })),
+		const { state } = E.applyPaystub(plan({ state: 'MA' }, { iraPct: 5 }), stub({ freq })),
 			r = E.compute(state);
 		near(r.gross, 4000 * freq);
 		near(r.federal, 500 * freq);

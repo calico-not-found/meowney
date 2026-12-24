@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { at, choose, click, ev, load, size, text, type, ui, value, wait } from '../tools/chrome.mjs';
 
 ui('odd input never breaks the page', async () => {
-	for (const k of ['salary', 'age', 'kids', 'localPct', 'pretaxMo', 'posttaxMo', 'floor', 'matchRate', 'matchUpTo'])
+	await choose('[data-k="state"]', 'other');
+	for (const k of ['salary', 'age', 'kids', 'statePct', 'pretaxMo', 'posttaxMo', 'floor', 'matchRate', 'matchUpTo'])
 		for (const v of ['', '-5', '1e3', '999999999999', '1.5', '0']) {
 			await type(`[data-k="${k}"]`, v);
 			const page = await ev(
@@ -17,8 +18,9 @@ ui('typed fields show the value actually used', async () => {
 	assert.equal(await value('[data-k="kids"]'), '1');
 	await type(at('k', 'age'), '5');
 	assert.equal(await value(at('k', 'age')), '30');
-	await type('[data-k="localPct"]', '50');
-	assert.equal(await value('[data-k="localPct"]'), '6');
+	await choose('[data-k="state"]', 'other');
+	await type('[data-k="statePct"]', '50');
+	assert.equal(await value('[data-k="statePct"]'), '15');
 });
 
 ui('paystub applies, and its adjustment can be removed while a field has focus', async () => {
@@ -153,9 +155,10 @@ ui('with two incomes, a paystub does not claim to correct income tax', async () 
 
 ui('an entry that had to be changed says why, until it is edited again', async () => {
 	const notes = () => ev("[...document.querySelectorAll('.field-note')].map(e => e.textContent).join('|')");
-	await type('[data-k="localPct"]', '50');
-	assert.equal(await notes(), 'Enter 0 to 6. Using 6.');
-	await type('[data-k="localPct"]', '2');
+	await choose('[data-k="state"]', 'other');
+	await type('[data-k="statePct"]', '50');
+	assert.equal(await notes(), 'Enter 0 to 15. Using 15.');
+	await type('[data-k="statePct"]', '2');
 	assert.equal(await notes(), '');
 	await type('[data-k="kids"]', '1.5');
 	assert.equal(await notes(), 'Whole numbers only. Using 1.');
@@ -175,5 +178,25 @@ ui('low incomes see a possible refund, kept apart from take-home', async () => {
 	await choose('[data-k="status"]', 'hoh');
 	await type('[data-k="kids"]', '2');
 	await type(at('k', 'salary'), '30000');
-	assert.match(await text('alerts'), /back after filing.*child tax credit and the earned income credit/);
+	assert.match(
+		await text('alerts'),
+		/back after filing.*the child tax credit, the earned income credit and state credits/
+	);
+});
+
+ui('each state asks only what it needs', async () => {
+	const shown = () =>
+		ev(
+			"['youngRow', 'statePctRow', 'statePctHint'].filter(id => document.getElementById(id).checkVisibility()).join()"
+		);
+	assert.equal(await shown(), '', 'Massachusetts without children');
+	await type('[data-k="kids"]', '2');
+	assert.equal(await shown(), 'youngRow');
+	assert.equal(await value('[data-k="kidsUnder13"]'), '2');
+	await choose('[data-k="state"]', 'OK');
+	assert.equal(await shown(), '');
+	await choose('[data-k="state"]', 'other');
+	assert.equal(await shown(), 'statePctRow,statePctHint');
+	await type('[data-k="statePct"]', '4');
+	assert.match(await text('flow'), /State income tax\$[1-9]/);
 });

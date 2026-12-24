@@ -158,10 +158,11 @@ test('a paystub correction is dropped when the tax situation changes', () => {
 	const s = { ...plan({ status: 'mfj' }), adj: { federal: 500, state: -200 } },
 		none = { federal: 0, state: 0 };
 	for (const [person, key, value] of [
-		[null, 'state', 'NY'],
+		[null, 'state', 'OK'],
 		[null, 'status', 'single'],
 		[null, 'year', 2026],
-		[null, 'localPct', 2],
+		[null, 'statePct', 2],
+		[null, 'kidsUnder13', 1],
 		[null, 'kids', 1],
 		[0, 'salary', 90000],
 		[1, 'salary', 5000]
@@ -170,8 +171,11 @@ test('a paystub correction is dropped when the tax situation changes', () => {
 	assert.deepEqual(E.setField(s, 0, 'age', 40).adj, s.adj, 'unrelated changes keep it');
 });
 
-test('Maryland starts with a county tax and other states with none', () => {
-	const md = E.setField(plan(), null, 'state', 'MD');
-	assert.equal(md.localPct, 3.2);
-	assert.equal(E.setField(md, null, 'state', 'VA').localPct, 0);
+test('children start as under 13 until corrected', () => {
+	const s = E.setField(plan(), null, 'kids', 2);
+	assert.equal(s.kidsUnder13, 2);
+	assert.deepEqual(
+		[E.setField(s, null, 'kidsUnder13', 1).kids, E.setField(s, null, 'kidsUnder13', 1).kidsUnder13],
+		[2, 1]
+	);
 });

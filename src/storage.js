@@ -1,6 +1,5 @@
 // Keeps a plan in this browser, but only once someone ticks "Remember my numbers".
-import { cleanState } from './inputs.js';
-import { fromFile, toFile } from './transfer.js';
+import { fromFile, readPlan, toFile } from './transfer.js';
 
 const KEY = 'paycheck-planner-v1';
 
@@ -10,7 +9,7 @@ export function readSaved(text) {
 	if (result.problem !== 'not-a-plan') return result;
 	try {
 		const old = JSON.parse(text);
-		if (Array.isArray(old.persons)) return { plan: cleanState(old) };
+		if (Array.isArray(old.persons)) return readPlan(old);
 	} catch {}
 	return result;
 }

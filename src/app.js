@@ -25,11 +25,13 @@ const saved = loadPlan();
 let S = saved?.plan ?? cleanState(DEFAULTS),
 	remember = Boolean(saved?.plan);
 $('remember').checked = remember;
-const oldYearNote = ({ oldYear }) =>
-	oldYear ? ` It was for ${oldYear}, which this version doesn't have, so check the tax year.` : '';
+const changedNote = ({ oldYear, oldState }) =>
+	(oldYear ? ` It was for ${oldYear}, which this version doesn't have, so check the tax year.` : '') +
+	(oldState ? ` Its state, ${oldState}, isn't included, so enter your state tax rate.` : '');
 if (saved?.problem)
 	showNote('resetMsg', 'warn', "Your saved numbers couldn't be read, so this is the starting example.");
-else if (saved?.oldYear) showNote('resetMsg', 'warn', 'Your saved plan is loaded.' + oldYearNote(saved));
+else if (saved?.oldYear || saved?.oldState)
+	showNote('resetMsg', 'warn', 'Your saved plan is loaded.' + changedNote(saved));
 
 document.querySelector('[data-k="year"]').innerHTML = [...RULES.year.choices]
 	.reverse()
@@ -75,20 +77,6 @@ $('people').innerHTML = [0, 1]
 $('hsaPair').innerHTML = pair(0, 'hsaPct', 'HSA');
 
 const IRA_NAMES = { roth: 'Roth IRA', trad: 'Traditional IRA', backdoor: 'Backdoor Roth IRA' };
-const LOCAL = {
-	MD: 'Every Maryland county charges about 2.25% to 3.3%.',
-	NY: 'New York City residents pay about 3% to 3.9%. Yonkers also has a local tax.',
-	PA: 'Most Pennsylvania towns charge 1% or more, and Philadelphia about 3.7%.',
-	OH: 'Most Ohio cities charge 1% to 3%.',
-	IN: 'Indiana counties charge about 0.5% to 3%.',
-	KY: 'Many Kentucky cities and counties charge 1% to 2.5%.',
-	MI: 'Detroit charges 2.4%, and some other cities about 1%.',
-	MO: 'St. Louis and Kansas City charge 1%.',
-	AL: 'Some Alabama cities charge 0.5% to 2%.',
-	DE: 'Wilmington charges 1.25%.',
-	OR: 'Portland-area residents with higher incomes may owe local tax.',
-	IA: 'Some Iowa school districts add a small surtax.'
-};
 
 const holder = (el) => (el.dataset.p === undefined ? S : S.persons[el.dataset.p]);
 // The page's number boxes get their range from the same rules that clean the values.
@@ -125,7 +113,8 @@ function render() {
 	});
 	$('person1').hidden = $('who1').hidden = !joint;
 	document.querySelectorAll('.who').forEach((el) => (el.hidden = !joint));
-	$('localHint').textContent = LOCAL[S.state] || '';
+	$('statePctRow').hidden = $('statePctHint').hidden = S.state !== 'other';
+	$('youngRow').hidden = S.state !== 'MA' || S.kids === 0;
 	$('hsaRow').hidden = S.hsaCover === 'none';
 	$('hsaSpouseRow').hidden = !(joint && S.hsaCover === 'family' && S.persons[1].age >= 55);
 
@@ -206,8 +195,8 @@ function render() {
 			[
 				['Federal income tax', r.federal],
 				['Social Security and Medicare', r.fica],
-				[S.localPct ? 'State and local income tax' : 'State income tax', r.state],
-				['State disability and leave programs', r.programs]
+				['State income tax', r.state],
+				['State paid leave', r.programs]
 			]
 		],
 		[
@@ -309,11 +298,18 @@ function render() {
 			'good',
 			`You save ${usd(m(r.saved))} a month${r.match > 0 ? ` and your employer adds ${usd(m(r.match))}` : ''}. Because of tax breaks, it lowers your take-home by ${usd(m(cost))}.`
 		);
-	const refund = r.refund.child + r.refund.earned;
+	const refund = r.refund.child + r.refund.earned + r.refund.state;
 	if (refund > 1)
 		note(
 			'good',
-			`You may also get about ${usd(refund)} back after filing your tax return, from ${[r.refund.child > 1 && 'the child tax credit', r.refund.earned > 1 && 'the earned income credit'].filter(Boolean).join(' and ')}. It isn't part of your monthly take-home.`
+			`You may also get about ${usd(refund)} back after filing your tax return, from ${[
+				r.refund.child > 1 && 'the child tax credit',
+				r.refund.earned > 1 && 'the earned income credit',
+				r.refund.state > 1 && 'state credits'
+			]
+				.filter(Boolean)
+				.join(', ')
+				.replace(/, ([^,]*)$/, ' and $1')}. It isn't part of your monthly take-home.`
 		);
 	if (S.adj.federal || S.adj.state)
 		note(
@@ -378,10 +374,12 @@ function renderSteps(r) {
 		federal: ['Federal income tax', `Worked out on ${usd(r.agi)}, less your standard deduction.${adjusted}`],
 		fica: ['Social Security and Medicare', 'Worked out on pay after premiums and paycheck HSA money only.'],
 		state: [
-			S.localPct ? 'State and local income tax' : 'State income tax',
-			`An estimate, using your state's rules.${adjusted}`
+			'State income tax',
+			(S.state === 'other'
+				? `${S.statePct}% of ${usd(r.agi)}, the rate you entered.`
+				: `Uses ${STATES[S.year][S.state].n}'s own deductions and credits.`) + adjusted
 		],
-		programs: ['State disability and leave programs', 'Required by your state.'],
+		programs: ['State paid leave', 'Massachusetts Paid Family and Medical Leave.'],
 		rothK: ['Roth 401(k)', 'No tax break now. Tax-free in retirement.'],
 		after: ['After-tax 401(k)', 'No tax break now.'],
 		ira: ['IRA', 'You usually pay this yourself from your bank account.'],
@@ -579,7 +577,7 @@ $('importFile').onchange = async (e) => {
 	const result = file.size > MAX_IMPORT_BYTES ? { problem: 'too-large' } : fromFile(await file.text());
 	e.target.value = ''; // so choosing the same file again still counts as a change
 	if (result.problem) return showNote('transferMsg', 'warn', IMPORT_PROBLEMS[result.problem]);
-	updateWithUndo(result.plan, 'transferMsg', 'Your plan is loaded.' + oldYearNote(result));
+	updateWithUndo(result.plan, 'transferMsg', 'Your plan is loaded.' + changedNote(result));
 };
 $('remember').onchange = (e) => {
 	remember = e.target.checked;

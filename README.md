@@ -22,7 +22,7 @@ There's no server to start. The repo is private, so cloning needs a GitHub accou
 
 ## What it does
 
-- Works out federal, state and payroll taxes for each supported year
+- Works out federal and payroll taxes, and state tax for Massachusetts and Oklahoma. For other states, you enter a rate
 - Shows contribution limits for your age and income, including backdoor and mega backdoor Roth
 - Fills accounts in a sensible order while leaving you enough to live on
 - Plans a monthly budget from your take-home, after taxes and savings, with your own categories ([how it's calculated](docs/ARCHITECTURE.md#from-pay-to-budget))

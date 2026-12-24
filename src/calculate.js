@@ -1,5 +1,5 @@
 // Works out taxes, limits and take-home for a plan. Pure: same plan in, same numbers out.
-import { RATES, FED, FIXED, STATES, PROGRAMS } from './tax-data.js';
+import { RATES, FED, FIXED, STATES } from './tax-data.js';
 
 export const pos = (x) => Math.max(0, x);
 const sum = (list, pick) => list.reduce((total, item) => total + pick(item), 0);
@@ -21,42 +21,38 @@ function k401Limits(age, Y) {
 	return { base: Y.k, catchup: age >= 60 && age <= 63 ? Y.k60 : age >= 50 ? Y.k50 : 0 };
 }
 
-// How much of a state's federal tax deduction someone gets. rule is the state's fedTax entry.
-function federalTaxDeduction({ cap = Infinity, start, over, shares }, federal, agi, joint) {
-	if (shares) return (federal * (shares.find(([upTo]) => agi <= upTo)?.[1] ?? 0)) / 100;
-	const left = start ? 1 - Math.min(1, pos(agi - start[joint]) / over[joint]) : 1;
-	return Math.min(federal, cap) * left;
-}
-
-// State and local income tax. The rules for each state are described in tax-data.js.
+// State income tax, and credits the state pays out beyond the tax owed. w holds amounts worked out so far.
 function stateTax(s, Y, w) {
 	const rules = STATES[s.year][s.state];
-	if (!rules.s) return 0;
-	const joint = s.status === 'mfj' ? 1 : 0;
-	const { d = [0, 0], x = [0, 0, 0], xSkip = 0, c = [0, 0, 0], taxes = [], plus = 0 } = rules;
-	const { dLoss, dFade, xLoss, stdCredit, fedTax } = rules;
-	const head = s.status === 'hoh';
-	const federalStd = Y.std[s.status];
-	const deducted = { k: w.kTrad, hsa: w.hsa, premiums: w.pretax, ira: w.iraDeduct };
-	const agi = pos(
-		w.gross + w.converted - sum(Object.keys(deducted), (key) => (taxes.includes(key) ? 0 : deducted[key]))
-	);
+	if (s.state === 'MA') return massachusettsTax(s, Y, rules, w);
+	if (s.state === 'OK') return oklahomaTax(s, rules, w);
+	return { tax: (w.agi * s.statePct) / 100, refund: 0 };
+}
+const aged = (people) => people.filter((p) => p.age >= 65).length;
 
-	let std = d === 'federal' ? federalStd : (head && d[2]) || d[joint];
-	if (dLoss) std = pos(std - (dLoss.rate[joint] / 100) * pos(agi - dLoss.start[joint]));
-	if (dFade) std *= 1 - Math.min(1, pos(agi - dFade.start[joint]) / dFade.over[joint]);
+function massachusettsTax(s, Y, M, { people, wages, agi, iraDeduct, federalEarned }) {
+	const income = agi + iraDeduct; // no deduction for IRA contributions
+	const payrollTaxes = sum(wages, (w) => Math.min(M.payrollTaxCap, personPayrollTax(w, Y)));
+	const exempt = M.exempt[s.status] + aged(people) * M.aged + s.kids * M.dependent;
+	let tax = bracketTax(pos(income - payrollTaxes - exempt), M.brackets);
 
-	let exempt = x[joint];
-	if (xLoss) exempt = pos(exempt - pos(agi - xLoss[joint]));
-	if (fedTax) exempt += federalTaxDeduction(fedTax, w.federal, agi, joint);
+	const { single, family, rate, upTo } = M.lowIncome;
+	const free = s.status === 'single' ? single : family + M.exempt[s.status] + s.kids * M.dependent;
+	if (s.status !== 'mfs' && income <= free * upTo) tax = Math.min(tax, (pos(income - free) * rate) / 100);
 
-	let credit = c[joint] + s.kids * c[2];
-	if (stdCredit) credit += pos(stdCredit.rate * federalStd - stdCredit.loss * pos(agi - stdCredit.start[joint])) / 100;
+	const credit = s.status === 'mfs' ? 0 : Math.min(s.kidsUnder13, s.kids) * M.youngChild;
+	return { tax: pos(tax - credit), refund: pos(credit - tax) + (federalEarned * M.eitcShare) / 100 };
+}
 
-	const taxable = pos(agi - std - exempt - pos(s.kids - xSkip) * x[2]);
-	const brackets = (joint && rules.j) || (head && rules.h) || rules.s;
-	const flat = taxable > brackets[0][0] ? plus : 0;
-	return pos(bracketTax(taxable, brackets) + flat - credit) + (taxable * s.localPct) / 100;
+function oklahomaTax(s, O, { people, agi, converted, earned, federalChild }) {
+	const joint = s.status === 'mfj' || s.status === 'hoh';
+	const extra = agi - converted <= O.agedUpTo[s.status] ? aged(people) : 0;
+	const exempt = (people.length + s.kids + extra) * O.exempt;
+	const credit = agi <= O.childUpTo ? (federalChild * O.childShare) / 100 : 0;
+	return {
+		tax: pos(bracketTax(pos(agi - O.std[s.status] - exempt), joint ? O.joint : O.single) - credit),
+		refund: (earnedIncomeCredit(s, O.eitc, people, earned, agi) * O.eitcShare) / 100
+	};
 }
 
 // 401(k) money: what the employee puts in, the employer match, and after-tax money converted to Roth.
@@ -137,29 +133,26 @@ function childCredit(s, Y, agi) {
 	return pos(s.kids * Y.ctc - step * Math.ceil(pos(agi - start[s.status]) / 1000));
 }
 
-// Credits paid out even when no tax is owed. They arrive with a tax refund, so take-home leaves them out.
-function refundableCredits(s, Y, people, earned, agi, unusedChildCredit) {
-	const child = Math.min(unusedChildCredit, s.kids * Y.ctcRefund, 0.15 * pos(earned - 2500));
+// Credits paid out even when no tax is owed arrive with a tax refund, so take-home leaves them out.
+// table has one row for 0, 1, 2 and 3+ children. tax-data.js describes the columns.
+function earnedIncomeCredit(s, table, people, earned, agi) {
+	if (s.status === 'mfs' || !(s.kids > 0 || people.some((p) => p.age >= 25 && p.age < 65))) return 0;
 	const joint = s.status === 'mfj' ? 1 : 0;
-	const [fullAt, full, ...range] = Y.eitc[Math.min(s.kids, 3)];
+	const [fullAt, full, ...range] = table[Math.min(s.kids, 3)];
 	const start = range[joint],
 		end = range[2 + joint];
-	const eligible = s.status !== 'mfs' && (s.kids > 0 || people.some((p) => p.age >= 25 && p.age < 65));
 	const faded = (full * pos(Math.max(agi, earned) - start)) / (end - start);
-	return { child, earned: eligible ? pos(full * Math.min(1, earned / fullAt) - faded) : 0 };
+	return pos(full * Math.min(1, earned / fullAt) - faded);
 }
+// The part of an unused child tax credit that is paid out.
+const childRefund = (s, Y, earned, unused) => Math.min(unused, s.kids * Y.ctcRefund, 0.15 * pos(earned - 2500));
 
+const personPayrollTax = (wage, Y) => (Math.min(wage, Y.ssBase) * FIXED.socialSecurity + wage * FIXED.medicare) / 100;
 // Social Security and Medicare. wages has one entry per person, because the Social Security cap is per person.
 function payrollTax(s, Y, wages) {
-	const { socialSecurity, medicare, extraMedicare } = FIXED;
+	const { extraMedicare } = FIXED;
 	const extra = extraMedicare.rate * pos(sum(wages, (w) => w) - extraMedicare.start[s.status]);
-	return (sum(wages, (w) => Math.min(w, Y.ssBase) * socialSecurity + w * medicare) + extra) / 100;
-}
-
-// State disability and paid leave.
-function statePrograms(s, Y, people) {
-	const cost = (salary, [rate, cap = Infinity]) => (Math.min(salary, cap === 'ss' ? Y.ssBase : cap) * rate) / 100;
-	return sum(people, (p) => sum(PROGRAMS[s.year][s.state] || [], (program) => cost(p.salary, program)));
+	return sum(wages, (w) => personPayrollTax(w, Y)) + extra / 100;
 }
 
 // The whole calculation for one plan. All amounts are per year.
@@ -187,8 +180,13 @@ export function compute(s) {
 	const taxBeforeCredit = federalTax(s, Y, people, agi),
 		credit = childCredit(s, Y, agi);
 	const federal = pos(taxBeforeCredit - credit);
-	const state = stateTax(s, Y, { gross, kTrad, hsa, pretax, iraDeduct, converted, federal });
 	const wages = people.map((p, i) => pos(p.salary - (i === 0 ? pretax + hsaPaycheck : 0)));
+	const earned = magi + hsa - hsaPaycheck;
+	const child = childRefund(s, Y, earned, pos(credit - taxBeforeCredit)),
+		federalEarned = earnedIncomeCredit(s, Y.eitc, people, earned, agi),
+		federalChild = Math.min(credit, taxBeforeCredit) + child;
+	const state = stateTax(s, Y, { people, wages, agi, iraDeduct, converted, earned, federalEarned, federalChild });
+	const leave = STATES[s.year][s.state].leave ?? 0;
 
 	const r = {
 		gross,
@@ -201,11 +199,11 @@ export function compute(s) {
 		pretax,
 		converted,
 		posttax: s.posttaxMo * 12,
-		refund: refundableCredits(s, Y, people, magi + hsa - hsaPaycheck, agi, pos(credit - taxBeforeCredit)),
+		refund: { child, earned: federalEarned, state: state.refund },
 		fica: payrollTax(s, Y, wages),
-		programs: statePrograms(s, Y, people),
+		programs: sum(people, (p) => (Math.min(p.salary, Y.ssBase) * leave) / 100),
 		federal: pos(federal + s.adj.federal),
-		state: pos(state + s.adj.state),
+		state: pos(state.tax + s.adj.state),
 		k: sum(people, (p) => p.k),
 		after: sum(people, (p) => p.after),
 		ira: sum(people, (p) => p.ira),
