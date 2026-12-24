@@ -48,7 +48,7 @@ Listed in build order. A module may only import from those above it; the build e
 
 **Backdoor Roth IRA:** the full limit applies at any income and there is no deduction. If the person has pre-tax IRA money, the taxable share is `balance / (balance + contribution)`. That share is added to taxable income, but not to payroll tax or to the Roth income test.
 
-**Pre-tax and Roth 401(k):** `kPct` sets the total, which decides the limit and the match. `rothShare` is the percent of it that is Roth. Catch-up money that must be Roth raises the Roth side if the split is too low.
+**Pre-tax and Roth 401(k):** `kPct` sets the total, which decides the limit and the match. `rothShare` is the percent of it that is Roth. Catch-up money that must be Roth raises the Roth side if the split is too low. Typing one side changes the total, and the other side only gives way at the limit. The slider moves money between the two and keeps the total.
 
 **Mega backdoor Roth:** after-tax 401(k) money can use what is left of the yearly total cap after employee and employer contributions. It lowers take-home but not taxes.
 
@@ -73,12 +73,20 @@ The page shows these steps with the person's own numbers, under "How this is cal
 - **Left to plan** is monthly take-home minus the needs, wants and savings totals. Below zero, the budget turns red.
 - **A group's total** is the amount typed for it, or the sum of its categories if that is higher. Categories are optional.
 - **The 50/30/20 guideline** uses take-home plus what is saved from pay ($5,475 a month here), so retirement money counts toward the 20%.
-- **Employer match** is in neither figure, because it goes straight into the 401(k).
+- **Employer money** is in neither figure, because it goes straight into the 401(k) or 403(b).
 - **Paystub corrections** are added to the federal and state income tax steps.
 
 **HSA:** the limit is reduced for months without coverage and for employer deposits. A spouse aged 55 or older can add their own catch-up on a family plan. Bank deposits lower income tax but not payroll tax. The page mentions the December 1 "last-month rule" but doesn't apply it.
 
 **FSA:** treated as a deduction, not savings, because it is spent within the year. Dependent care money is limited to what the lower-paid spouse earns, and Massachusetts taxes the part above its own lower limit. A paystub's pre-tax total includes FSA money, so it is subtracted there.
+
+## Saved numbers, tabs and older copies
+
+All copies of Meowney opened from files can share one browser's storage, including old copies people were emailed. `storage.js` and `app.js` follow these rules:
+
+- **A tab saves only when the user changes something**, never in reaction to another tab's save. Otherwise two tabs can overwrite each other forever.
+- **Older copies drop fields they don't know.** When a new field would be lost that way, saves move to a new key. The first save moves the old numbers over and deletes the old keys.
+- **Old plans still load.** `cleanState` in `inputs.js` fills in missing fields and converts replaced ones, such as the old choice of an all-Roth or all-pre-tax 401(k).
 
 ## Security
 
@@ -107,6 +115,7 @@ Add tests for behavior, tax rules, security and edge cases. Skip trivial helpers
 - FSAs: employer money, carryover, and the student or disabled spouse exception aren't included. Neither is the federal child care credit.
 - Massachusetts: no rent deduction, or credit for older or disabled dependents. Oklahoma: no child care credit.
 - Refundable credits are shown as a possible refund, never as take-home. Children aged 17 or older aren't counted.
+- One workplace plan per person. Someone with both a 401(k) and a 403(b) enters the combined amount. 457(b) plans, which have their own limit, aren't included.
 - No bonuses, self-employment, investment income or itemized deductions.
 - Growth uses one steady rate, and assumes contributions never change.
 
