@@ -244,7 +244,7 @@ function render() {
 		celebrating: `Congratulations! You maxed out your ${accounts}.`,
 		calm:
 			used === null ? 'Money is coming your way.' : `Over halfway: ${percent} of your ${accounts} limit. Keep going!`,
-		crying: `You're at ${percent} of your ${accounts} limit. Reach 50% to cheer the cat up.`,
+		crying: `吃土 (eating dirt, or broke)! You're at ${percent} of your ${accounts} limit. Reach 50% to cheer the cat up.`,
 		worried: r.net < 0 ? "Uh oh, that's more than you earn." : "Psst, you're leaving free money on the table."
 	}[feeling];
 	cat.setAttribute('aria-label', `A lucky cat, ${feeling}`);

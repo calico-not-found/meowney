@@ -122,6 +122,9 @@ header :focus-visible {
 #cat[data-mood='crying'] .crying {
 	display: inline;
 }
+#cat[data-mood='crying'] .lucky {
+	display: none;
+}
 #cat .paw {
 	transform-origin: 128px 104px;
 }

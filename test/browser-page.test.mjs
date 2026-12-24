@@ -77,11 +77,17 @@ ui('the cat reacts to the plan', async () => {
 	assert.equal(await mood(), 'crying');
 	assert.match(await text('catSay'), /38% of your 401\(k\) and IRA limit/);
 	assert.equal(await shown(), 'crying');
+	const coin = () =>
+		ev(
+			"[...document.querySelectorAll('#cat text')].filter(e => e.getClientRects().length).map(e => e.textContent.trim()).join('')"
+		);
+	assert.equal(await coin(), '吃土');
 	await click(at('max', 'kPct'));
 	assert.equal(await mood(), 'calm');
 	await click(at('max', 'iraPct'));
 	assert.equal(await mood(), 'celebrating');
 	assert.equal(await shown(), 'celebrating');
+	assert.equal(await coin(), '招财');
 	assert.match(await text('catSay'), /Congratulations! You maxed out your 401\(k\) and IRA/);
 	await type(at('k', 'salary'), '26000');
 	assert.equal(await mood(), 'worried');
