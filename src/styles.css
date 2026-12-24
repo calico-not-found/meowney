@@ -530,8 +530,30 @@ li {
 	padding: 14px 0;
 	margin-top: 14px;
 }
-.budget-group .top .num {
+.group-total {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+}
+.group-total input {
+	width: 110px;
+	margin: 0;
+	text-align: right;
 	font-weight: 650;
+}
+.shares {
+	display: flex;
+	gap: 2px;
+	margin: 10px 0;
+}
+.shares i {
+	border-radius: 0;
+	flex: none;
+}
+#restToSavings {
+	display: block;
+	margin-top: 10px;
 }
 .meter {
 	height: 8px;
@@ -549,9 +571,6 @@ li {
 .meter i.needs {
 	background: var(--c-other);
 }
-.meter i.over {
-	background: var(--c-tax);
-}
 #stepsCard summary {
 	font-size: 14px;
 	color: var(--link);
@@ -562,6 +581,14 @@ li {
 details[open] > summary .peek {
 	display: none;
 }
+#budgetCard.over .shares i {
+	background: var(--c-tax);
+}
+#budgetCard.over .group-total input {
+	border-color: var(--over);
+}
+#budgetCard.over .group-total input,
+#budgetCard.over #budgetSub,
 #budgetCard.over #budgetPeek,
 #budgetCard.over .budget-left {
 	color: var(--over);

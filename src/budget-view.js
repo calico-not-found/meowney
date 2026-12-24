@@ -1,6 +1,6 @@
 // Draws the budget and reports edits. Category names are typed by people, so they are only ever set as values.
 import { parseNumber } from './inputs.js';
-import { addCategory, budgetSummary, removeCategory, setCategory } from './budget.js';
+import { addCategory, budgetSummary, putRestInSavings, removeCategory, setCategory, setTotal } from './budget.js';
 import { $, setValue, usd } from './page.js';
 
 const GROUPS = {
@@ -26,9 +26,9 @@ export function renderBudget(s, r) {
 		$('budget').innerHTML = Object.entries(GROUPS)
 			.map(([group, { title, hint }]) => {
 				const rows = s.budget.map((item, i) => (item.group === group ? row(i) : '')).join('');
-				return `<div class="budget-group"><div class="top"><h3>${title}</h3><span class="num" id="total-${group}"></span></div>
+				return `<div class="budget-group"><div class="top"><h3>${title}</h3><label class="group-total">Total a month, $<input type="number" min="0" step="50" placeholder="0" data-total="${group}" /></label></div>
 					<small>${hint}</small><div class="meter"><i class="${group}" id="meter-${group}"></i></div><small id="target-${group}"></small>
-					${rows}<button class="link" data-add="${group}">Add a category</button></div>`;
+					${rows}<button class="link" data-add="${group}">Add a category</button>${group === 'savings' ? '<button id="restToSavings">Put the rest in savings</button>' : ''}</div>`;
 			})
 			.join('');
 	}
@@ -38,31 +38,38 @@ export function renderBudget(s, r) {
 		setValue(amount, +item.amount.toFixed(2) || '');
 	});
 
-	const { groups, planned, left, takeHome } = budgetSummary(s, r);
-	for (const { group, planned: amount, fromPay, target } of groups) {
+	const { groups, planned, left, takeHome, over } = budgetSummary(s, r);
+	for (const { group, planned: amount, unlisted, typedTooLow, fromPay, target } of groups) {
 		const total = amount + fromPay;
-		$('total-' + group).textContent = usd(total);
+		setValue(document.querySelector(`[data-total="${group}"]`), +amount.toFixed(2) || '');
 		$('meter-' + group).style.width = (target > 0 ? Math.min(100, (total / target) * 100) : 0) + '%';
-		$('meter-' + group).classList.toggle('over', group !== 'savings' && total > target + 0.5);
+		$('share-' + group).style.width = (amount / Math.max(planned, takeHome, 1)) * 100 + '%';
 		$('target-' + group).textContent =
-			(fromPay > 0 ? `Includes ${usd(fromPay)} from your paycheck. ` : '') +
-			`Guideline: ${group === 'savings' ? 'at least' : 'up to'} ${usd(target)}.`;
+			(fromPay > 0 ? `Your paycheck already saves another ${usd(fromPay)}. ` : '') +
+			`Guideline: ${group === 'savings' ? 'at least' : 'up to'} ${usd(target)}${fromPay > 0 ? ' in all' : ''}.` +
+			(typedTooLow ? ' Your categories add up to more than the total you typed, so their sum is used.' : '') +
+			(unlisted >= 0.5 && s.budget.some((item) => item.group === group && item.amount > 0)
+				? ` ${usd(unlisted)} isn't in a category, which is fine.`
+				: '');
 	}
+	const rest = budgetSummary(putRestInSavings(s, r), r);
+	$('restToSavings').disabled = Math.abs(rest.planned - planned) < 0.01;
 	$('budgetLeft').textContent = usd(left);
-	$('budgetPeek').textContent = left < 0 ? `${usd(-left)} over` : `${usd(left)} left`;
+	$('budgetPeek').textContent = over ? `${usd(-left)} over` : `${usd(left)} left`;
 	$('budgetSub').textContent =
 		planned === 0
 			? 'Enter what you spend in a typical month.'
-			: left < 0
+			: over
 				? `You've planned ${usd(-left)} more than your ${usd(takeHome)} take-home.`
 				: `left to plan, out of ${usd(takeHome)} take-home`;
-	$('budgetCard').classList.toggle('over', left < 0);
+	$('budgetCard').classList.toggle('over', over);
 	$('budgetToFloor').disabled = planned === 0;
 }
 
 // Each handler returns the changed plan, or null if the event wasn't about the budget.
 export function budgetInput(s, el) {
-	const { category, field } = el.dataset;
+	const { category, field, total } = el.dataset;
+	if (total) return setTotal(s, total, parseNumber(el.value));
 	if (category === undefined) return null;
 	return setCategory(s, +category, field, field === 'amount' ? parseNumber(el.value) : el.value);
 }
@@ -70,6 +77,7 @@ export function budgetClick(s, r, el) {
 	const { add, remove } = el.dataset;
 	if (add) return addCategory(s, add);
 	if (remove !== undefined) return removeCategory(s, +remove);
+	if (el.id === 'restToSavings') return putRestInSavings(s, r);
 	if (el.id === 'budgetToFloor') return { ...s, floor: budgetSummary(s, r).planned };
 	return null;
 }

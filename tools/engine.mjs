@@ -65,6 +65,8 @@ export function randomPlan({ next, pick }) {
 		fsaCare: pick([0, 7500]),
 		pretaxMo: pick([0, 200]),
 		posttaxMo: pick([0, 50]),
+		needsTotal: pick([0, 1000]),
+		savingsTotal: pick([0, 333.33]),
 		persons: [person(), person()]
 	};
 }

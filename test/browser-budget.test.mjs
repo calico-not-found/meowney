@@ -23,9 +23,9 @@ ui('budget: custom categories can be added, named and removed', async () => {
 	await type(field(last, 'amount'), '45');
 	assert.equal(await value(field(last, 'name')), '猫 <b>treats</b>');
 	assert.equal(await ev("document.querySelectorAll('#budget b').length"), 0);
-	assert.equal(await text('total-wants'), '$45');
+	assert.equal(await value('[data-total="wants"]'), '45');
 	await click(`[data-remove="${last}"]`);
-	assert.equal(await text('total-wants'), '$0');
+	assert.equal(await value('[data-total="wants"]'), '');
 });
 
 ui('budget: total becomes the take-home target', async () => {
@@ -132,4 +132,31 @@ ui('the calculation behind the budget is shown step by step and adds up', async 
 	assert.ok(Math.abs(rows[0][1] - minus(1, at('= Take-home')) - rows[at('= Take-home')][1]) <= 5);
 	assert.ok(at('− Federal income tax') > at('− Traditional 401(k)'));
 	assert.ok(Math.abs(rows.at(-1)[1] / 12 - (await money('budgetLeft'))) <= 1);
+});
+
+ui('budget: typed totals share the take-home, and the rest can go to savings', async () => {
+	const total = (group) => `[data-total="${group}"]`;
+	const isOver = () => ev("document.getElementById('budgetCard').classList.contains('over')");
+	const color = (sel) => ev(`getComputedStyle(document.querySelector('${sel}')).color`);
+	const normal = await color(total('needs'));
+	await type(total('needs'), '2000');
+	await type(total('wants'), '1000');
+	await click('#restToSavings');
+	assert.ok(Math.abs(+(await value(total('savings'))) - ((await money('hero')) - 3000)) <= 1);
+	assert.equal(await text('budgetLeft'), '$0');
+	assert.equal(await isOver(), false);
+	assert.equal(await ev("document.getElementById('restToSavings').disabled"), true);
+
+	await type(field(0, 'amount'), '1500');
+	assert.equal(await value(total('needs')), '2000', 'a category inside the total does not change it');
+	assert.match(await text('target-needs'), /\$500 isn't in a category/);
+	await type(field(1, 'amount'), '900');
+	assert.equal(await value(total('needs')), '2400', 'categories above the total raise it');
+	assert.equal(await isOver(), true);
+	assert.match(await text('budgetSub'), /planned \$400 more than your/);
+	assert.notEqual(await color(total('needs')), normal);
+
+	await click('#restToSavings');
+	assert.equal(await isOver(), false, 'savings shrink to fit');
+	assert.equal(await color(total('needs')), normal);
 });

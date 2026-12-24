@@ -68,7 +68,8 @@ The page shows these steps with the person's own numbers, under "How this is cal
 | − Roth 401(k), after-tax 401(k), IRA | $4,250      | After tax. A traditional IRA may also lower income tax.                       |
 | **= Take-home**                      | **$52,956** | $4,413 a month                                                                |
 
-- **Left to plan** is monthly take-home minus every budget category.
+- **Left to plan** is monthly take-home minus the needs, wants and savings totals. Below zero, the budget turns red.
+- **A group's total** is the amount typed for it, or the sum of its categories if that is higher. Categories are optional.
 - **The 50/30/20 guideline** uses take-home plus what is saved from pay ($5,475 a month here), so retirement money counts toward the 20%.
 - **Employer match** is in neither figure, because it goes straight into the 401(k).
 - **Paystub corrections** are added to the federal and state income tax steps.

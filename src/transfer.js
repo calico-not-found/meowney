@@ -1,6 +1,7 @@
 // Turns a plan into files and back. Imported files may come from anyone, so nothing in them is trusted.
 import { cleanState, droppedState } from './inputs.js';
 import { compute } from './calculate.js';
+import { budgetSummary } from './budget.js';
 
 const FORMAT = 'meowney-plan',
 	VERSION = 1;
@@ -55,7 +56,10 @@ export function toSpreadsheet(s) {
 		row('Saved from pay', 'HSA', r.hsa),
 		row('Other deductions', 'Other deductions', r.other),
 		row('Take-home', 'Take-home', r.net),
-		...s.budget.map((item) => row('Budget: ' + item.group, item.name || 'Unnamed', item.amount * 12))
+		...s.budget.map((item) => row('Budget: ' + item.group, item.name || 'Unnamed', item.amount * 12)),
+		...budgetSummary(s, r)
+			.groups.filter((g) => g.unlisted >= 0.005)
+			.map((g) => row('Budget: ' + g.group, 'Not in a category', g.unlisted * 12))
 	];
 	return rows.map((cells) => cells.map(cell).join(',')).join('\r\n') + '\r\n';
 }

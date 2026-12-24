@@ -22,6 +22,41 @@ test('budget totals, targets and what is left', () => {
 	near(needs.target, (r.net + r.saved) / 24);
 });
 
+test('a typed total stands on its own, and categories only have to fit inside it', () => {
+	const needs = (needsTotal, ...amounts) => {
+		const s = withBudget(
+			amounts.map((amount) => item('needs', amount)),
+			{ needsTotal }
+		);
+		return E.budgetSummary(s, E.compute(s)).groups[0];
+	};
+	assert.deepEqual([needs(2000).planned, needs(2000).unlisted], [2000, 2000]);
+	assert.deepEqual([needs(2000, 1500).planned, needs(2000, 1500).unlisted], [2000, 500]);
+	const higher = needs(2000, 1500, 900);
+	assert.deepEqual([higher.planned, higher.unlisted, higher.typedTooLow], [2400, 0, true]);
+	assert.equal(needs(0, 1500).planned, 1500);
+	assert.equal(E.setTotal(plan(), 'needs', -5).needsTotal, 0);
+});
+
+test('needs, wants and savings share one take-home', () => {
+	const s = withBudget([item('savings', 200)], { needsTotal: 3000, wantsTotal: 1000 });
+	const r = E.compute(s),
+		takeHome = r.net / 12;
+	const filled = E.putRestInSavings(s, r),
+		b = E.budgetSummary(filled, r);
+	near(b.groups[2].planned, takeHome - 4000);
+	assert.ok(b.left >= 0 && b.left < 0.02 && !b.over);
+
+	const more = E.setTotal(filled, 'needs', 3500);
+	assert.ok(E.budgetSummary(more, r).over, 'raising needs now goes over');
+	const again = E.putRestInSavings(more, r);
+	near(E.budgetSummary(again, r).groups[2].planned, takeHome - 4500);
+
+	const tooMuch = E.putRestInSavings(E.setTotal(s, 'needs', 1e6), r);
+	assert.equal(E.budgetSummary(tooMuch, r).groups[2].planned, 200, 'listed savings are kept');
+	assert.ok(E.budgetSummary(tooMuch, r).over);
+});
+
 test('categories can be added, renamed, changed and removed without touching others', () => {
 	let s = withBudget([item('needs', 1, 'Rent'), item('wants', 2, 'Fun')]);
 	s = E.addCategory(s, 'wants');
@@ -153,4 +188,9 @@ test('saved plans load from the current and the older format, and nothing else',
 	assert.deepEqual(E.readSaved(E.toFile(s)), { plan: s });
 	assert.deepEqual(E.readSaved(JSON.stringify(s)), { plan: s });
 	for (const text of ['', '{', 'null', '{"a":1}']) assert.equal(E.readSaved(text).problem, 'not-a-plan', text);
+});
+
+test('the spreadsheet includes money that is not in a category', () => {
+	const s = withBudget([item('needs', 1500, 'Rent')], { needsTotal: 2000 });
+	assert.match(E.toSpreadsheet(s), /"Budget: needs","Not in a category","500\.00","6000\.00"/);
 });

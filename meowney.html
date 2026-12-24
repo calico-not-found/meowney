@@ -30,7 +30,7 @@ SOFTWARE.
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-w1SVJ5WtZgzIaxgGmCFmrkCJ+grysU3wlTt2vYptMdk='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-d9I4PggpVbJLBuThbyA5rv5W8sJIF+BQFcehcpdGEb8='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -570,8 +570,30 @@ li {
 	padding: 14px 0;
 	margin-top: 14px;
 }
-.budget-group .top .num {
+.group-total {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+}
+.group-total input {
+	width: 110px;
+	margin: 0;
+	text-align: right;
 	font-weight: 650;
+}
+.shares {
+	display: flex;
+	gap: 2px;
+	margin: 10px 0;
+}
+.shares i {
+	border-radius: 0;
+	flex: none;
+}
+#restToSavings {
+	display: block;
+	margin-top: 10px;
 }
 .meter {
 	height: 8px;
@@ -589,9 +611,6 @@ li {
 .meter i.needs {
 	background: var(--c-other);
 }
-.meter i.over {
-	background: var(--c-tax);
-}
 #stepsCard summary {
 	font-size: 14px;
 	color: var(--link);
@@ -602,6 +621,14 @@ li {
 details[open] > summary .peek {
 	display: none;
 }
+#budgetCard.over .shares i {
+	background: var(--c-tax);
+}
+#budgetCard.over .group-total input {
+	border-color: var(--over);
+}
+#budgetCard.over .group-total input,
+#budgetCard.over #budgetSub,
 #budgetCard.over #budgetPeek,
 #budgetCard.over .budget-left {
 	color: var(--over);
@@ -887,6 +914,9 @@ details[open] > summary .peek {
 					<div class="top">
 						<div class="budget-left num" id="budgetLeft"></div>
 						<button id="budgetToFloor">Use as the least I can live on</button>
+					</div>
+					<div class="meter shares" aria-hidden="true">
+						<i class="needs" id="share-needs"></i><i id="share-wants"></i><i class="savings" id="share-savings"></i>
 					</div>
 					<p class="mute" id="budgetSub"></p>
 					<details id="stepsCard">
@@ -1482,6 +1512,10 @@ const DEFAULTS = {
 	fsaCare: 0,
 	pretaxMo: 150,
 	posttaxMo: 0,
+	// Budget totals someone typed. 0 means: add up the categories.
+	needsTotal: 0,
+	wantsTotal: 0,
+	savingsTotal: 0,
 	retireAge: 65,
 	nestEgg: 0,
 	returnPct: 5,
@@ -1544,6 +1578,9 @@ const RULES = {
 	fsaCare: money,
 	pretaxMo: money,
 	posttaxMo: money,
+	needsTotal: money,
+	wantsTotal: money,
+	savingsTotal: money,
 	retireAge: { min: 30, max: 100, whole: true },
 	nestEgg: money,
 	returnPct: { min: 0, max: 12 },
@@ -1814,19 +1851,40 @@ const addCategory = (s, group) =>
 	s.budget.length >= MAX_CATEGORIES ? s : { ...s, budget: [...s.budget, { group, name: '', amount: 0 }] };
 const removeCategory = (s, index) => ({ ...s, budget: s.budget.filter((_, i) => i !== index) });
 
+const setTotal = (s, group, value) => {
+	const key = group + 'Total';
+	return { ...s, [key]: cleanValue(RULES[key], value, s[key]) };
+};
+
 // Monthly totals. r is the result of compute().
 function budgetSummary(s, r) {
 	const takeHome = r.net / 12,
-		fromPay = r.saved / 12,
-		afterTax = Math.max(0, takeHome + fromPay);
-	const groups = Object.keys(TARGETS).map((group) => ({
-		group,
-		planned: s.budget.reduce((total, item) => total + (item.group === group ? item.amount : 0), 0),
-		fromPay: group === 'savings' ? fromPay : 0,
-		target: afterTax * TARGETS[group]
-	}));
-	const planned = groups.reduce((total, g) => total + g.planned, 0);
-	return { groups, planned, takeHome, left: takeHome - planned };
+		saved = r.saved / 12,
+		afterTax = Math.max(0, takeHome + saved);
+	const groups = Object.keys(TARGETS).map((group) => {
+		const listed = s.budget.reduce((total, item) => total + (item.group === group ? item.amount : 0), 0),
+			typed = s[group + 'Total'],
+			// Categories don't have to add up to the typed total, but can't be more than it.
+			planned = Math.max(typed, listed);
+		return {
+			group,
+			planned,
+			unlisted: planned - listed,
+			typedTooLow: typed > 0 && typed < listed,
+			fromPay: group === 'savings' ? saved : 0,
+			target: afterTax * TARGETS[group]
+		};
+	});
+	const planned = groups.reduce((total, g) => total + g.planned, 0),
+		left = takeHome - planned;
+	return { groups, planned, takeHome, left, over: left < -0.5 };
+}
+
+// Savings become whatever needs and wants leave, in whole cents so the budget never ends up a fraction over.
+function putRestInSavings(s, r) {
+	const [needs, wants] = budgetSummary(s, r).groups;
+	const rest = Math.max(0, r.net / 12 - needs.planned - wants.planned);
+	return setTotal(s, 'savings', Math.floor(rest * 100) / 100);
 }
 
 // Looks ahead: what savings could grow to, and whether Roth or traditional fits better.
@@ -1933,7 +1991,10 @@ function toSpreadsheet(s) {
 		row('Saved from pay', 'HSA', r.hsa),
 		row('Other deductions', 'Other deductions', r.other),
 		row('Take-home', 'Take-home', r.net),
-		...s.budget.map((item) => row('Budget: ' + item.group, item.name || 'Unnamed', item.amount * 12))
+		...s.budget.map((item) => row('Budget: ' + item.group, item.name || 'Unnamed', item.amount * 12)),
+		...budgetSummary(s, r)
+			.groups.filter((g) => g.unlisted >= 0.005)
+			.map((g) => row('Budget: ' + g.group, 'Not in a category', g.unlisted * 12))
 	];
 	return rows.map((cells) => cells.map(cell).join(',')).join('\r\n') + '\r\n';
 }
@@ -2027,9 +2088,9 @@ function renderBudget(s, r) {
 		$('budget').innerHTML = Object.entries(GROUPS)
 			.map(([group, { title, hint }]) => {
 				const rows = s.budget.map((item, i) => (item.group === group ? row(i) : '')).join('');
-				return `<div class="budget-group"><div class="top"><h3>${title}</h3><span class="num" id="total-${group}"></span></div>
+				return `<div class="budget-group"><div class="top"><h3>${title}</h3><label class="group-total">Total a month, $<input type="number" min="0" step="50" placeholder="0" data-total="${group}" /></label></div>
 					<small>${hint}</small><div class="meter"><i class="${group}" id="meter-${group}"></i></div><small id="target-${group}"></small>
-					${rows}<button class="link" data-add="${group}">Add a category</button></div>`;
+					${rows}<button class="link" data-add="${group}">Add a category</button>${group === 'savings' ? '<button id="restToSavings">Put the rest in savings</button>' : ''}</div>`;
 			})
 			.join('');
 	}
@@ -2039,31 +2100,38 @@ function renderBudget(s, r) {
 		setValue(amount, +item.amount.toFixed(2) || '');
 	});
 
-	const { groups, planned, left, takeHome } = budgetSummary(s, r);
-	for (const { group, planned: amount, fromPay, target } of groups) {
+	const { groups, planned, left, takeHome, over } = budgetSummary(s, r);
+	for (const { group, planned: amount, unlisted, typedTooLow, fromPay, target } of groups) {
 		const total = amount + fromPay;
-		$('total-' + group).textContent = usd(total);
+		setValue(document.querySelector(`[data-total="${group}"]`), +amount.toFixed(2) || '');
 		$('meter-' + group).style.width = (target > 0 ? Math.min(100, (total / target) * 100) : 0) + '%';
-		$('meter-' + group).classList.toggle('over', group !== 'savings' && total > target + 0.5);
+		$('share-' + group).style.width = (amount / Math.max(planned, takeHome, 1)) * 100 + '%';
 		$('target-' + group).textContent =
-			(fromPay > 0 ? `Includes ${usd(fromPay)} from your paycheck. ` : '') +
-			`Guideline: ${group === 'savings' ? 'at least' : 'up to'} ${usd(target)}.`;
+			(fromPay > 0 ? `Your paycheck already saves another ${usd(fromPay)}. ` : '') +
+			`Guideline: ${group === 'savings' ? 'at least' : 'up to'} ${usd(target)}${fromPay > 0 ? ' in all' : ''}.` +
+			(typedTooLow ? ' Your categories add up to more than the total you typed, so their sum is used.' : '') +
+			(unlisted >= 0.5 && s.budget.some((item) => item.group === group && item.amount > 0)
+				? ` ${usd(unlisted)} isn't in a category, which is fine.`
+				: '');
 	}
+	const rest = budgetSummary(putRestInSavings(s, r), r);
+	$('restToSavings').disabled = Math.abs(rest.planned - planned) < 0.01;
 	$('budgetLeft').textContent = usd(left);
-	$('budgetPeek').textContent = left < 0 ? `${usd(-left)} over` : `${usd(left)} left`;
+	$('budgetPeek').textContent = over ? `${usd(-left)} over` : `${usd(left)} left`;
 	$('budgetSub').textContent =
 		planned === 0
 			? 'Enter what you spend in a typical month.'
-			: left < 0
+			: over
 				? `You've planned ${usd(-left)} more than your ${usd(takeHome)} take-home.`
 				: `left to plan, out of ${usd(takeHome)} take-home`;
-	$('budgetCard').classList.toggle('over', left < 0);
+	$('budgetCard').classList.toggle('over', over);
 	$('budgetToFloor').disabled = planned === 0;
 }
 
 // Each handler returns the changed plan, or null if the event wasn't about the budget.
 function budgetInput(s, el) {
-	const { category, field } = el.dataset;
+	const { category, field, total } = el.dataset;
+	if (total) return setTotal(s, total, parseNumber(el.value));
 	if (category === undefined) return null;
 	return setCategory(s, +category, field, field === 'amount' ? parseNumber(el.value) : el.value);
 }
@@ -2071,6 +2139,7 @@ function budgetClick(s, r, el) {
 	const { add, remove } = el.dataset;
 	if (add) return addCategory(s, add);
 	if (remove !== undefined) return removeCategory(s, +remove);
+	if (el.id === 'restToSavings') return putRestInSavings(s, r);
 	if (el.id === 'budgetToFloor') return { ...s, floor: budgetSummary(s, r).planned };
 	return null;
 }
