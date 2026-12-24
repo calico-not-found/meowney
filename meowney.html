@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width,initial-scale=1" />
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ao+0H1HDseOiwvXDnRYA2217tAC9db9nYqnAJzaH2ec='; img-src data:; base-uri 'none'; form-action 'none'"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-IRtGngxKZ5QhuO/oKZCYBlqcf5V2Mz53EdWC08gvTjg='; img-src data:; base-uri 'none'; form-action 'none'"
 		/>
 		<title>Meowney: lucky cat paycheck calculator</title>
 		<link
@@ -13,42 +13,49 @@
 			href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cpath%20d%3D%22M5%204l6%205h10l6-5v14a11%2010%200%200%201-22%200z%22%20fill%3D%22%23fffaf0%22%20stroke%3D%22%233b2a22%22%20stroke-width%3D%221.5%22/%3E%3Cpath%20d%3D%22M5%204l6%205-5%205z%22%20fill%3D%22%23e08a2e%22/%3E%3Cpath%20d%3D%22M27%204l-6%205%205%205z%22%20fill%3D%22%233b2a22%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2217%22%20r%3D%221.6%22%20fill%3D%22%233b2a22%22/%3E%3Ccircle%20cx%3D%2220%22%20cy%3D%2217%22%20r%3D%221.6%22%20fill%3D%22%233b2a22%22/%3E%3Cpath%20d%3D%22M14.5%2020.500l1.500%201.500%201.500-1.500z%22%20fill%3D%22%23c8322b%22/%3E%3C/svg%3E"
 		/>
 		<style>
+/* Lacquer red: brand and main button. Gold: take-home. Jade: savings. Porcelain blue: links and needs. */
 :root {
 	color-scheme: light;
-	--bg: #f3eeea;
+	--bg: #eff3f8;
 	--card: #fff;
-	--ink: #241a16;
-	--mute: #6b5d56;
-	--line: #e2d9d3;
-	--field: #faf7f5;
-	--accent: #b3261e;
-	--on: #fff;
+	--ink: #1c1d24;
+	--mute: #575d6b;
+	--line: #d8dfe9;
+	--field: #fff;
+	--field-line: #b9c3d1;
+	--main: #b3261e;
+	--on-main: #fff;
+	--link: #2c5cab;
+	--save-ink: #0b6e58;
 	--lacquer: #a81f1a;
 	--c-take: #d99a00;
-	--c-tax: #c8322b;
-	--c-save: #00a07f;
-	--c-other: #6a4ce2;
-	--warn-bg: #fff1d6;
-	--good-bg: #e3f5ec;
+	--c-tax: #c43a31;
+	--c-save: #12997c;
+	--c-other: #3b6fc4;
+	--warn-bg: #fff3d6;
+	--good-bg: #e2f5ef;
 }
 @media (prefers-color-scheme: dark) {
 	:root {
 		color-scheme: dark;
-		--bg: #120f0e;
-		--card: #1c1917;
-		--ink: #f3ece7;
-		--mute: #b0a49d;
-		--line: #3a332f;
-		--field: #272220;
-		--accent: #f0b43c;
-		--on: #241a16;
-		--lacquer: #7d1713;
-		--c-take: #d28e05;
-		--c-tax: #e5534b;
-		--c-save: #00a888;
-		--c-other: #9887ef;
-		--warn-bg: #3a2d14;
-		--good-bg: #15302a;
+		--bg: #121419;
+		--card: #1c1f27;
+		--ink: #eef0f5;
+		--mute: #a4abba;
+		--line: #323844;
+		--field: #14171d;
+		--field-line: #4a5263;
+		--main: #eab13a;
+		--on-main: #221a08;
+		--link: #8db4f5;
+		--save-ink: #5fd3b6;
+		--lacquer: #8c1c18;
+		--c-take: #d08f0c;
+		--c-tax: #dc5248;
+		--c-save: #17a585;
+		--c-other: #5b8fe6;
+		--warn-bg: #3a2f14;
+		--good-bg: #12322b;
 	}
 }
 * {
@@ -203,7 +210,7 @@ select {
 	font: inherit;
 	color: var(--ink);
 	background: var(--field);
-	border: 1px solid var(--line);
+	border: 1px solid var(--field-line);
 	border-radius: 6px;
 	padding: 7px 9px;
 	width: 100%;
@@ -211,6 +218,7 @@ select {
 	margin-top: 3px;
 }
 input[type='checkbox'] {
+	accent-color: var(--c-save);
 	width: auto;
 	min-height: 0;
 	margin: 0 7px 0 0;
@@ -219,7 +227,7 @@ input[type='range'] {
 	padding: 0;
 	border: 0;
 	background: none;
-	accent-color: var(--accent);
+	accent-color: var(--c-save);
 	margin: 0;
 	min-height: 28px;
 }
@@ -245,21 +253,21 @@ button:disabled {
 	cursor: default;
 }
 button.main {
-	background: var(--accent);
-	border-color: var(--accent);
-	color: var(--on);
+	background: var(--main);
+	border-color: var(--main);
+	color: var(--on-main);
 }
 button.link {
 	border: 0;
 	background: none;
 	padding: 0;
 	min-height: 0;
-	color: var(--accent);
+	color: var(--link);
 	font-weight: 500;
 	font-size: 13px;
 }
 :focus-visible {
-	outline: 2px solid var(--accent);
+	outline: 2px solid var(--link);
 	outline-offset: 2px;
 }
 .num,
@@ -488,6 +496,22 @@ li {
 	border-radius: 4px;
 	background: var(--c-take);
 }
+.meter i.needs {
+	background: var(--c-other);
+}
+.meter i.over {
+	background: var(--c-tax);
+}
+#budgetCard.over .budget-left {
+	color: var(--c-tax);
+}
+#growthTotal {
+	color: var(--save-ink);
+}
+[data-max]:not(:disabled) {
+	color: var(--save-ink);
+	border-color: var(--c-save);
+}
 .meter i.savings {
 	background: var(--c-save);
 }
@@ -619,7 +643,7 @@ li {
 					<div class="grid">
 						<label>Retirement age<input type="number" data-k="retireAge" /></label>
 						<label>Saved for retirement so far, $<input type="number" step="1000" data-k="nestEgg" /></label>
-						<label>Yearly growth above inflation, %<input type="number" step="0.5" data-k="returnPct" /></label>
+						<label>Growth over inflation, %<input type="number" step="0.5" data-k="returnPct" /></label>
 					</div>
 					<div class="budget-left num" id="growthTotal"></div>
 					<p class="mute" id="growthSub"></p>
@@ -1571,6 +1595,7 @@ function renderBudget(s, r) {
 		const total = amount + fromPay;
 		$('total-' + group).textContent = usd(total);
 		$('meter-' + group).style.width = (target > 0 ? Math.min(100, (total / target) * 100) : 0) + '%';
+		$('meter-' + group).classList.toggle('over', group !== 'savings' && total > target + 0.5);
 		$('target-' + group).textContent =
 			(fromPay > 0 ? `Includes ${usd(fromPay)} from your paycheck. ` : '') +
 			`Guideline: ${group === 'savings' ? 'at least' : 'up to'} ${usd(target)}.`;

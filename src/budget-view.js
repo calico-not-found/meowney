@@ -40,6 +40,7 @@ export function renderBudget(s, r) {
 		const total = amount + fromPay;
 		$('total-' + group).textContent = usd(total);
 		$('meter-' + group).style.width = (target > 0 ? Math.min(100, (total / target) * 100) : 0) + '%';
+		$('meter-' + group).classList.toggle('over', group !== 'savings' && total > target + 0.5);
 		$('target-' + group).textContent =
 			(fromPay > 0 ? `Includes ${usd(fromPay)} from your paycheck. ` : '') +
 			`Guideline: ${group === 'savings' ? 'at least' : 'up to'} ${usd(target)}.`;

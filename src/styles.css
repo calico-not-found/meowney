@@ -1,39 +1,46 @@
+/* Lacquer red: brand and main button. Gold: take-home. Jade: savings. Porcelain blue: links and needs. */
 :root {
 	color-scheme: light;
-	--bg: #f3eeea;
+	--bg: #eff3f8;
 	--card: #fff;
-	--ink: #241a16;
-	--mute: #6b5d56;
-	--line: #e2d9d3;
-	--field: #faf7f5;
-	--accent: #b3261e;
-	--on: #fff;
+	--ink: #1c1d24;
+	--mute: #575d6b;
+	--line: #d8dfe9;
+	--field: #fff;
+	--field-line: #b9c3d1;
+	--main: #b3261e;
+	--on-main: #fff;
+	--link: #2c5cab;
+	--save-ink: #0b6e58;
 	--lacquer: #a81f1a;
 	--c-take: #d99a00;
-	--c-tax: #c8322b;
-	--c-save: #00a07f;
-	--c-other: #6a4ce2;
-	--warn-bg: #fff1d6;
-	--good-bg: #e3f5ec;
+	--c-tax: #c43a31;
+	--c-save: #12997c;
+	--c-other: #3b6fc4;
+	--warn-bg: #fff3d6;
+	--good-bg: #e2f5ef;
 }
 @media (prefers-color-scheme: dark) {
 	:root {
 		color-scheme: dark;
-		--bg: #120f0e;
-		--card: #1c1917;
-		--ink: #f3ece7;
-		--mute: #b0a49d;
-		--line: #3a332f;
-		--field: #272220;
-		--accent: #f0b43c;
-		--on: #241a16;
-		--lacquer: #7d1713;
-		--c-take: #d28e05;
-		--c-tax: #e5534b;
-		--c-save: #00a888;
-		--c-other: #9887ef;
-		--warn-bg: #3a2d14;
-		--good-bg: #15302a;
+		--bg: #121419;
+		--card: #1c1f27;
+		--ink: #eef0f5;
+		--mute: #a4abba;
+		--line: #323844;
+		--field: #14171d;
+		--field-line: #4a5263;
+		--main: #eab13a;
+		--on-main: #221a08;
+		--link: #8db4f5;
+		--save-ink: #5fd3b6;
+		--lacquer: #8c1c18;
+		--c-take: #d08f0c;
+		--c-tax: #dc5248;
+		--c-save: #17a585;
+		--c-other: #5b8fe6;
+		--warn-bg: #3a2f14;
+		--good-bg: #12322b;
 	}
 }
 * {
@@ -188,7 +195,7 @@ select {
 	font: inherit;
 	color: var(--ink);
 	background: var(--field);
-	border: 1px solid var(--line);
+	border: 1px solid var(--field-line);
 	border-radius: 6px;
 	padding: 7px 9px;
 	width: 100%;
@@ -196,6 +203,7 @@ select {
 	margin-top: 3px;
 }
 input[type='checkbox'] {
+	accent-color: var(--c-save);
 	width: auto;
 	min-height: 0;
 	margin: 0 7px 0 0;
@@ -204,7 +212,7 @@ input[type='range'] {
 	padding: 0;
 	border: 0;
 	background: none;
-	accent-color: var(--accent);
+	accent-color: var(--c-save);
 	margin: 0;
 	min-height: 28px;
 }
@@ -230,21 +238,21 @@ button:disabled {
 	cursor: default;
 }
 button.main {
-	background: var(--accent);
-	border-color: var(--accent);
-	color: var(--on);
+	background: var(--main);
+	border-color: var(--main);
+	color: var(--on-main);
 }
 button.link {
 	border: 0;
 	background: none;
 	padding: 0;
 	min-height: 0;
-	color: var(--accent);
+	color: var(--link);
 	font-weight: 500;
 	font-size: 13px;
 }
 :focus-visible {
-	outline: 2px solid var(--accent);
+	outline: 2px solid var(--link);
 	outline-offset: 2px;
 }
 .num,
@@ -472,6 +480,22 @@ li {
 	height: 100%;
 	border-radius: 4px;
 	background: var(--c-take);
+}
+.meter i.needs {
+	background: var(--c-other);
+}
+.meter i.over {
+	background: var(--c-tax);
+}
+#budgetCard.over .budget-left {
+	color: var(--c-tax);
+}
+#growthTotal {
+	color: var(--save-ink);
+}
+[data-max]:not(:disabled) {
+	color: var(--save-ink);
+	border-color: var(--c-save);
 }
 .meter i.savings {
 	background: var(--c-save);
