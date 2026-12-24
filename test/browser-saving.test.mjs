@@ -39,3 +39,10 @@ ui('unreadable saved numbers are reported, not silently deleted', async () => {
 	assert.match(await text('resetMsg'), /couldn't be read/);
 	assert.equal(await saved(), '{broken');
 });
+
+ui('with "Remember" off, another tab\'s changes are ignored', async () => {
+	await type(at('k', 'salary'), '70000');
+	await ev(`dispatchEvent(new StorageEvent('storage', { key: '${KEY}', newValue: '{"persons":[]}' })), 0`);
+	assert.equal(await value(at('k', 'salary')), '70000');
+	assert.equal(await ticked(), false);
+});

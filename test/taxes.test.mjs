@@ -250,3 +250,27 @@ test('refundable credits are not counted as take-home', () => {
 	near(r.net, r.gross - r.taxes - r.saved - r.other);
 	assert.equal(r.federal, 0);
 });
+
+test('the earned income credit without children covers ages 25 to 64', () => {
+	const credit = (age) => run({}, { salary: 10000, age }).refund.earned;
+	assert.deepEqual([24, 25, 64, 65].map(credit), [0, 685, 685, 0]);
+});
+
+test('HSA money from a bank account still counts as earnings for the earned income credit', () => {
+	const credit = (hsaVia) => run({ hsaCover: 'self', hsaPct: 100, hsaVia }, { salary: 15000 }).refund.earned;
+	near(credit('paycheck'), 685); // earnings of 10,500 are below the 11,210 where it starts to fade
+	near(credit('bank'), 395.06); // 685 - 685 x (15,000 - 11,210) / (20,164 - 11,210)
+});
+
+test('unused credits do not reduce local tax or a paystub correction', () => {
+	// Arizona: 10,000 - 8,350 deduction = 1,650, taxed 2% locally. The child credits only cover state tax.
+	near(run({ state: 'AZ', kids: 5, localPct: 2 }, { salary: 10000 }).state, 33);
+	assert.equal(run({ kids: 5, adj: { federal: 300, state: 0 } }, { salary: 30000 }).federal, 300);
+});
+
+test("New Mexico's child exemption skips the first child and never adds income", () => {
+	const tax = (kids) => run({ state: 'NM', kids }, { salary: 50000 }).state;
+	near(tax(0), 1161.2); // 33,400 taxable: 82.50 + 352 + 726.70
+	assert.equal(tax(1), tax(0));
+	near(tax(2), 989.2); // 4,000 less at 4.3%
+});

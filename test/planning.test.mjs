@@ -151,3 +151,8 @@ test('a maxed-out HSA stays full after a pay cut when single', () => {
 	const s = E.fillAccounts(plan({ hsaCover: 'self' }, { salary: 120000 }), 0).state;
 	assert.equal(E.compute(E.setField(s, 0, 'salary', 80000)).hsa, 4500);
 });
+
+test('a paystub without HSA money keeps bank deposits as they were', () => {
+	const via = (hsa) => E.applyPaystub(plan({ hsaCover: 'self', hsaVia: 'bank' }), stub({ hsa })).state.hsaVia;
+	assert.deepEqual([via(0), via(50)], ['bank', 'paycheck']);
+});
